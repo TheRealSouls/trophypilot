@@ -254,6 +254,8 @@ export async function ensureGameTrophies(
   if (game.definedTrophies && def.trophies.length < game.definedTrophies) {
     await prisma.game.update({ where: { id: game.id }, data: { definedTrophies: def.trophies.length } });
   }
+  // Marks the list as recently loaded, so pruneUnusedLists leaves it alone for a month.
+  await prisma.game.update({ where: { id: game.id }, data: { listTriedAt: new Date() } });
   return true;
 }
 

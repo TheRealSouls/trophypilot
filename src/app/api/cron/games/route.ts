@@ -3,6 +3,7 @@ import { cronRefusal } from "@/lib/cron-auth";
 import { backfillSeries, enrichPending, igdbEnabled } from "@/lib/igdb";
 import { bust } from "@/lib/cache";
 import { refreshGamePopularity, warmGamesList } from "@/lib/games-list";
+import { pruneUnusedLists } from "@/lib/prune-lists";
 
 /**
  * Fills in release dates, descriptions, genres, screenshots and trailers from
@@ -29,9 +30,11 @@ export async function GET(req: Request) {
       const igdb = igdbEnabled() ? await enrichPending(PER_RUN) : { skipped: "IGDB_CLIENT_ID and IGDB_CLIENT_SECRET are not set" };
       // Series for games matched before series existed (a request per 500 games; nothing once caught up).
       const series = igdbEnabled() ? await backfillSeries().catch((err) => ({ error: String(err) })) : null;
+      // Trophy lists nobody on the site uses, a batch per run (see src/lib/prune-lists.ts).
+      const pruned = await pruneUnusedLists().catch((err) => ({ error: String(err) }));
       bust("games", "series");
       await warmGamesList().catch((err) => console.error("[games] warm failed", err));
-      console.log("[cron/games]", JSON.stringify({ igdb, series, popularityUpdated: popularity }).slice(0, 1000));
+      console.log("[cron/games]", JSON.stringify({ igdb, series, pruned, popularityUpdated: popularity }).slice(0, 1000));
     } catch (err) {
       console.error("[cron/games] failed", err);
     }
