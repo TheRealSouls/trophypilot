@@ -25,10 +25,12 @@ export async function pruneUnusedLists() {
   const last = await getSetting(LAST_KEY);
   if (last && Date.now() - Date.parse(last) < DAY) return { skipped: "checked within the last day" };
 
+  // A Date, not make_interval(days => n): Prisma sends numbers as bigint, which make_interval refuses.
+  const keepSince = new Date(Date.now() - KEEP_RECENT_DAYS * DAY);
   const victims = await prisma.$queryRaw<{ id: string }[]>`
     SELECT g."id" FROM "Game" g
     WHERE EXISTS (SELECT 1 FROM "Trophy" t WHERE t."gameId" = g."id")
-      AND (g."listTriedAt" IS NULL OR g."listTriedAt" < now() - make_interval(days => ${KEEP_RECENT_DAYS}))
+      AND (g."listTriedAt" IS NULL OR g."listTriedAt" < ${keepSince})
       AND NOT EXISTS (SELECT 1 FROM "UserGame" x WHERE x."gameId" = g."id")
       AND NOT EXISTS (SELECT 1 FROM "Guide" x WHERE x."gameId" = g."id")
       AND NOT EXISTS (SELECT 1 FROM "GuideRequest" x WHERE x."gameId" = g."id")

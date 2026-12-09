@@ -14,8 +14,20 @@ type Entry = { value: unknown; at: number; tags: string[]; loading?: Promise<unk
 
 const g = globalThis as unknown as { __tpCache?: Map<string, Entry> };
 const store = (g.__tpCache ??= new Map<string, Entry>());
-// Small on purpose: the free server has 512 MB, and a game page entry can be large.
-const MAX_ENTRIES = 150;
+/**
+ * Small on purpose: the server has 512 MB. Counted in weight, not entries: a value is 1, plus 1 per
+ * 100 rows it holds, so a 1,000-row leaderboard counts as 11 and a few big boards can't fill memory.
+ */
+const MAX_WEIGHT = 150;
+
+function weightOf(value: unknown) {
+  const rows = Array.isArray(value)
+    ? value.length
+    : value && typeof value === "object" && Array.isArray((value as { trophies?: unknown }).trophies)
+      ? (value as { trophies: unknown[] }).trophies.length
+      : 0;
+  return 1 + Math.floor(rows / 100);
+}
 
 export async function cached<T>(
   key: string,
@@ -24,6 +36,11 @@ export async function cached<T>(
 ): Promise<T> {
   const now = Date.now();
   const hit = store.get(key);
+  if (hit) {
+    // Most recently used last, so trimming drops what nobody has asked for in a while.
+    store.delete(key);
+    store.set(key, hit);
+  }
   if (hit && !hit.loading && now - hit.at < ttlMs) return hit.value as T;
 
   const refresh = () => {
@@ -34,6 +51,7 @@ export async function cached<T>(
         entry.value = value;
         entry.at = Date.now();
         entry.tags = tags;
+        trim();
         return value;
       })
       .finally(() => {
@@ -58,10 +76,14 @@ export function bust(...tags: string[]) {
 }
 
 function trim() {
-  if (store.size <= MAX_ENTRIES) return;
-  // Oldest first: Maps keep insertion order.
-  for (const key of store.keys()) {
+  let total = 0;
+  for (const e of store.values()) total += weightOf(e.value);
+  if (total <= MAX_WEIGHT) return;
+  // Least recently used first: Maps keep insertion order and hits move to the end. Loads in progress stay.
+  for (const [key, e] of store) {
+    if (e.loading) continue;
+    total -= weightOf(e.value);
     store.delete(key);
-    if (store.size <= MAX_ENTRIES * 0.9) break;
+    if (total <= MAX_WEIGHT * 0.9) break;
   }
 }

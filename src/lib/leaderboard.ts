@@ -126,8 +126,12 @@ export const CACHED_PAGES = 20;
 export async function getLeaderboardPage(opts: Opts, page: number, perPage: number): Promise<{ rows: LeaderboardRow[]; more: boolean }> {
   const deep = page > CACHED_PAGES && opts.period === "all" && !isPersonalScope(opts.scope) && usesPsnTotals(opts);
   if (!deep) {
-    const board = await getLeaderboard({ ...opts, limit: Math.min(page, CACHED_PAGES) * perPage });
-    return { rows: board.slice((page - 1) * perPage, page * perPage), more: board.length === page * perPage && page < CACHED_PAGES };
+    // Page 1 alone, then pages 2 to CACHED_PAGES all from one cached top: one entry per page number
+    // (up to 1,000 rows each) filled the server's memory.
+    const limit = page === 1 ? perPage : CACHED_PAGES * perPage;
+    const board = await getLeaderboard({ ...opts, limit });
+    const more = page < CACHED_PAGES && (page === 1 ? board.length === perPage : board.length > page * perPage);
+    return { rows: board.slice((page - 1) * perPage, page * perPage), more };
   }
   const metric: Metric = opts.metric;
   const rows = await psnTotalsBoard({ ...opts, metric, viewerId: null }, [], perPage, (page - 1) * perPage);
@@ -588,7 +592,8 @@ async function workOutRanks(user: { id: string; country: string | null; psn: { a
   }
 
   // Not tracked on PSN (demo mode, or never synced): rank among members.
-  const board = await getLeaderboard({ metric: "points", period: "all", scope: "global", limit: 10_000 });
+  // The same cached top the leaderboard pages use (a 10,000-row board per profile view was far too big).
+  const board = await getLeaderboard({ metric: "points", period: "all", scope: "global", limit: CACHED_PAGES * 50 });
   const mine = board.find((r) => r.userId === user.id);
   if (!mine) return null;
   const here = user.country ? board.filter((r) => r.country === user.country) : [];
