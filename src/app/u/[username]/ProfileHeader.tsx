@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/roles";
+import { hasStaffRole, isAdmin } from "@/lib/roles";
 import Link from "next/link";
 import { addFriend, removeFriend, respondToRequest } from "@/actions/friends";
 import { toggleFollow } from "@/actions/social";
@@ -240,7 +240,8 @@ export async function ProfileHeader({
           {relation !== "SELF" && (
             <Link href={`/compare?b=${owner.username}`} className="btn-ghost">Compare</Link>
           )}
-          {staffViewing && (
+          {/* Staff publish guides anyway, so trusting another admin or moderator means nothing. */}
+          {staffViewing && !hasStaffRole(owner) && (
             <form action={setTrusted}>
               <input type="hidden" name="userId" value={owner.id} />
               <input type="hidden" name="trusted" value={owner.trusted ? "0" : "1"} />

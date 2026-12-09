@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { RegisterForm } from "../forms";
 import { StepsWithDemo } from "@/components/SiteDemo";
+import { SignInHelp } from "@/components/SignInHelp";
 
 export const metadata: Metadata = { title: "Sign up" };
 
@@ -21,6 +22,7 @@ export default async function RegisterPage() {
         <h1 className="text-xl font-bold">Create your account</h1>
         <p className="mb-6 mt-1 text-sm text-muted">It&apos;s free. Linking PSN comes next.</p>
         <RegisterForm />
+        <SignInHelp lead="Trouble signing up?" className="mt-6" />
       </div>
       <StepsWithDemo steps={STEPS} />
     </div>

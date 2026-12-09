@@ -14,6 +14,7 @@ import { ConfirmButton, SubmitButton } from "@/components/client";
 import { toggleBlock } from "@/actions/blocks";
 import { beginTwoStep } from "@/actions/twostep";
 import { ConfirmTwoStepForm, ManageTwoStepForms } from "./TwoStepForms";
+import { SignInHelp } from "@/components/SignInHelp";
 import { groupedSecret, otpauthUri } from "@/lib/totp";
 import { isStaff } from "@/lib/roles";
 import QRCode from "qrcode";
@@ -330,6 +331,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </form>
             </div>
           )}
+          <SignInHelp lead="Stuck setting it up, or lost your authenticator app?" className="mt-5" />
         </Section>
 
         <Section id="blocked" title="Blocked members">

@@ -13,6 +13,7 @@ import { verifyFirst } from "@/lib/email";
 import { formText, hateSpeechError } from "@/lib/moderation";
 import { refreshEstimates } from "@/lib/estimates";
 import { isAdmin, isStaff } from "@/lib/forum";
+import { hasStaffRole } from "@/lib/roles";
 import type { FormState } from "./auth";
 
 // ─── Tips ────────────────────────────────────────────────────────────────────
@@ -88,8 +89,8 @@ export async function reviewGuide(fd: FormData) {
 export async function setTrusted(fd: FormData) {
   const user = await requireUser();
   if (!isAdmin(user)) return;
-  const target = await prisma.user.findUnique({ where: { id: String(fd.get("userId")) }, select: { id: true, username: true } });
-  if (!target) return;
+  const target = await prisma.user.findUnique({ where: { id: String(fd.get("userId")) }, select: { id: true, username: true, role: true } });
+  if (!target || hasStaffRole(target)) return;
   await prisma.user.update({ where: { id: target.id }, data: { trusted: fd.get("trusted") === "1" } });
   await logStaff(user.id, "guide.trust", { type: "USER", id: target.id }, fd.get("trusted") === "1" ? "trusted" : "not trusted");
   revalidatePath(`/u/${target.username}`);
