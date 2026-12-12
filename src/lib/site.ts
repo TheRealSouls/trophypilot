@@ -12,5 +12,5 @@ export const SITE = {
   formspreeFormId: process.env.NEXT_PUBLIC_FORMSPREE_FORM_ID || "xljdozjl",
   // Irish law and the Irish Data Protection Commission; the terms and privacy policy are written for it.
   jurisdiction: "Ireland",
-  legalUpdated: "30 September 2026",
+  legalUpdated: "12 December 2026",
 } as const;

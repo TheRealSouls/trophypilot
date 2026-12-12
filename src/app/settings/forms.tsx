@@ -384,15 +384,17 @@ export function ThemeForm({ theme }: { theme: string }) {
   );
 }
 
-export function DeleteAccountForm({ username }: { username: string }) {
+export function DeleteAccountForm({ username, hasPassword = true }: { username: string; hasPassword?: boolean }) {
   const [state, action] = useActionState(deleteAccount, null);
   return (
     <form action={action} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label htmlFor="del-password" className="label">Password</label>
-          <input id="del-password" name="password" type="password" autoComplete="current-password" required className="input" />
-        </div>
+        {hasPassword && (
+          <div>
+            <label htmlFor="del-password" className="label">Password</label>
+            <input id="del-password" name="password" type="password" autoComplete="current-password" required className="input" />
+          </div>
+        )}
         <div>
           <label htmlFor="del-confirm" className="label">Type {username} to confirm</label>
           <input id="del-confirm" name="confirm" required autoComplete="off" spellCheck={false} className="input" />

@@ -11,6 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { emailEnabled, sendVerificationEmail } from "@/lib/email";
 import { hasHateSpeech } from "@/lib/moderation";
 import { hashString } from "@/lib/utils";
+import { dbProvider, endOAuthSignup, pendingOAuthSignup } from "@/lib/oauth";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -60,6 +61,48 @@ export async function register(_: FormState, fd: FormData): Promise<FormState> {
   redirect("/settings?welcome=1#psn");
 }
 
+const finishSchema = registerSchema.pick({ username: true, country: true });
+
+/** The last step of signing up with Google or Discord: a username, a country if they like, and the terms. */
+export async function finishOAuthSignup(_: FormState, fd: FormData): Promise<FormState> {
+  const profile = await pendingOAuthSignup();
+  if (!profile?.email) return { error: "That took too long. Go back to sign up and choose Google or Discord again." };
+  if (!(await rateLimit("register", 5, 60 * 60_000))) return { error: "Too many sign-ups from your network. Try again later." };
+  if (fd.get("terms") !== "on") return { error: "You need to accept the terms of service and privacy policy." };
+  const parsed = finishSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const { username, country } = parsed.data;
+  if (hasHateSpeech(username)) return { error: "That username isn't allowed. Pick a different one." };
+
+  const p = dbProvider(profile.provider);
+  const [clash, linked] = await Promise.all([
+    prisma.user.findFirst({ where: { OR: [{ email: profile.email }, { username }] }, select: { email: true } }),
+    prisma.oAuthAccount.findUnique({ where: { provider_providerId: { provider: p, providerId: profile.providerId } }, select: { id: true } }),
+  ]);
+  if (linked || clash?.email === profile.email) {
+    await endOAuthSignup();
+    return { error: "You already have an account. Log in instead." };
+  }
+  if (clash) return { error: "That username is taken." };
+
+  const user = await prisma.user.create({
+    data: {
+      email: profile.email,
+      username,
+      // No password: they sign in with Google or Discord.
+      passwordHash: "",
+      country,
+      avatarHue: hashString(username) % 360,
+      // The provider has already confirmed the address.
+      emailVerifiedAt: new Date(),
+      oauthAccounts: { create: { provider: p, providerId: profile.providerId, label: profile.label } },
+    },
+  });
+  await endOAuthSignup();
+  await createSession(user.id);
+  redirect("/settings?welcome=1#psn");
+}
+
 let dummyHash: string | undefined;
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
@@ -71,7 +114,9 @@ export async function login(_: FormState, fd: FormData): Promise<FormState> {
   const user = await prisma.user.findFirst({ where: { OR: [{ email: id }, { username: id }] } });
   // Compare against a dummy hash when the user doesn't exist to keep timing uniform.
   dummyHash ??= await bcrypt.hash("trophypilot-timing-dummy", 12);
-  const ok = await bcrypt.compare(password, user?.passwordHash ?? dummyHash);
+  // Members who joined with Google or Discord have no password (an empty hash) until they set one.
+  const ok = await bcrypt.compare(password, user?.passwordHash || dummyHash);
+  if (user && !user.passwordHash) return { error: "This account signs in with Google or Discord. Use the button above." };
   if (!user || !ok) return { error: "Incorrect email/username or password." };
 
   // Two-step sign-in: the password was right, now the code from their authenticator app.

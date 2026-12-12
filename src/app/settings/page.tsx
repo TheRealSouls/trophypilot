@@ -8,7 +8,10 @@ import { durationText, everyText, planOf } from "@/lib/plans";
 import { SITE } from "@/lib/site";
 import { isDemoAccount } from "@/lib/demo";
 import { formatDate, timeAgo } from "@/lib/utils";
-import { unlinkPsn } from "@/actions/account";
+import { disconnectOAuth, unlinkPsn } from "@/actions/account";
+import { dbProvider, enabledProviders, PROVIDER_NAMES } from "@/lib/oauth";
+import { BrandIcon, GoogleG } from "@/components/BrandIcon";
+import { OAUTH_MESSAGES } from "@/app/(auth)/OAuthButtons";
 import { Avatar, Notice, PageHeader, ProgressBar } from "@/components/ui";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { toggleBlock } from "@/actions/blocks";
@@ -25,11 +28,11 @@ import { Celebration } from "@/components/Celebration";
 
 export const metadata: Metadata = { title: "Settings", robots: { index: false } };
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; linked?: string; verified?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; linked?: string; verified?: string; oauth?: string }> }) {
   const user = await requireUser("/settings");
-  const { welcome, linked, verified } = await searchParams;
+  const { welcome, linked, verified, oauth } = await searchParams;
   const psn = user.psn;
-  const [jobs, nextManual, imported, blocked] = await Promise.all([
+  const [jobs, nextManual, imported, blocked, oauthLinks] = await Promise.all([
     prisma.syncJob.findMany({ where: { userId: user.id }, orderBy: { startedAt: "desc" }, take: 5 }),
     psn?.verified ? nextManualSyncAt(user.id, user.plan, user.role) : null,
     psn?.verified ? prisma.psnTitleSync.count({ where: { userId: user.id } }) : 0,
@@ -38,7 +41,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       orderBy: { createdAt: "desc" },
       select: { createdAt: true, blocked: { select: { id: true, username: true, psn: { select: { onlineId: true } } } } },
     }),
+    prisma.oAuthAccount.findMany({ where: { userId: user.id }, select: { provider: true, label: true, createdAt: true } }),
   ]);
+  const signInProviders = enabledProviders();
+  const hasPassword = !!user.passwordHash;
+  // Someone without a password keeps at least one connected account, or they'd be locked out.
+  const canDisconnect = hasPassword || oauthLinks.length > 1;
   const [myGames, recentGames, earnedCount, vault, platinumGames] = await Promise.all([
     prisma.userGame.findMany({ where: { userId: user.id }, orderBy: { game: { title: "asc" } }, select: { game: { select: { id: true, title: true } } } }),
     // Pictures for the banner and profile picture pickers: their most recently played games.
@@ -292,6 +300,54 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           />
         </Section>
 
+        <Section id="sign-in" title="Sign-in methods">
+          {oauth?.startsWith("connected-") ? (
+            <Notice tone="good" className="mb-4">
+              Connected. You can now log in with {PROVIDER_NAMES[oauth.slice(10) as keyof typeof PROVIDER_NAMES] ?? "that account"}.
+            </Notice>
+          ) : (
+            oauth &&
+            OAUTH_MESSAGES[oauth] && (
+              <Notice tone="bad" className="mb-4">
+                {OAUTH_MESSAGES[oauth]}
+              </Notice>
+            )
+          )}
+          <ul className="divide-y divide-line text-sm">
+            <li className="flex flex-wrap items-center gap-3 py-2.5">
+              <span className="font-semibold">Email and password</span>
+              <span className="text-muted">{hasPassword ? "Set" : "Not set: you sign in with the accounts below"}</span>
+            </li>
+            {signInProviders.map((p) => {
+              const link = oauthLinks.find((l) => l.provider === dbProvider(p));
+              return (
+                <li key={p} className="flex flex-wrap items-center gap-3 py-2.5">
+                  {p === "google" ? <GoogleG /> : <BrandIcon brand="discord" className="h-[18px] w-[18px] text-[#5865F2]" />}
+                  <span className="font-semibold">{PROVIDER_NAMES[p]}</span>
+                  <span className="min-w-0 truncate text-muted">{link ? `Connected as ${link.label}` : "Not connected"}</span>
+                  {link ? (
+                    canDisconnect && (
+                      <form action={disconnectOAuth} className="ml-auto">
+                        <input type="hidden" name="provider" value={dbProvider(p)} />
+                        <ConfirmButton message={`Disconnect ${PROVIDER_NAMES[p]}? You won't be able to log in with it until you connect it again.`} className="btn-ghost px-3 py-1.5 text-xs">
+                          Disconnect
+                        </ConfirmButton>
+                      </form>
+                    )
+                  ) : (
+                    !isDemoAccount(user) && (
+                      <a href={`/api/auth/${p}?link=1`} className="btn-ghost ml-auto px-3 py-1.5 text-xs">
+                        Connect
+                      </a>
+                    )
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {signInProviders.length === 0 && <p className="text-sm text-muted">Signing in with Google or Discord isn&apos;t switched on yet.</p>}
+        </Section>
+
         <Section id="two-step" title="Two-step sign-in">
           {user.totpEnabledAt ? (
             <div className="space-y-5">
@@ -376,7 +432,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <p className="mb-4 text-sm text-muted">
             This permanently deletes your account, synced trophies, friends, guides, tips and sessions. It can&apos;t be undone.
           </p>
-          <DeleteAccountForm username={user.username} />
+          <DeleteAccountForm username={user.username} hasPassword={hasPassword} />
         </Section>
       </div>
     </div>

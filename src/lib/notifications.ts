@@ -51,7 +51,8 @@ const quote = (s: string, n = 120) => {
 
 const TAKE = 25;
 
-export async function notificationsFor(userId: string): Promise<NoticeItem[]> {
+export async function notificationsFor(user: { id: string; createdAt: Date }): Promise<NoticeItem[]> {
+  const userId = user.id;
   const notMe = { not: userId };
   const [replies, comments, postReactions, tips, ratings, follows, earned, staff, myPosts, myComments, blocked] = await Promise.all([
     prisma.forumPost.findMany({
@@ -90,8 +91,9 @@ export async function notificationsFor(userId: string): Promise<NoticeItem[]> {
       take: TAKE,
       select: { createdAt: true, follower: { select: { id: true, ...PERSON } } },
     }),
+    // Only trophies earned since they joined: a first sync brings in years of old unlocks, which aren't news.
     prisma.userTrophy.findMany({
-      where: { userId },
+      where: { userId, earnedAt: { gte: user.createdAt } },
       orderBy: { earnedAt: "desc" },
       take: 60,
       select: { earnedAt: true, trophy: { select: { name: true, type: true, hidden: true, game: { select: { slug: true, title: true, iconUrl: true, coverHue: true } } } } },
@@ -212,7 +214,7 @@ export async function unreadNotifications(user: { id: string; notificationsSeenA
   const hit = unread.get(user.id);
   if (hit && Date.now() - hit.at < 2 * 60_000) return hit.n;
   const since = user.notificationsSeenAt ?? user.createdAt;
-  const n = (await notificationsFor(user.id)).filter((i) => i.kind !== "trophies" && i.at > since).length;
+  const n = (await notificationsFor(user)).filter((i) => i.kind !== "trophies" && i.at > since).length;
   if (unread.size > 2000) unread.clear();
   unread.set(user.id, { n, at: Date.now() });
   return n;

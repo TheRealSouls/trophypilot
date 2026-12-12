@@ -304,7 +304,8 @@ export async function deleteAccount(_: FormState, fd: FormData): Promise<FormSta
   if (isDemoAccount(user)) return { error: DEMO_LOCKED };
   const password = String(fd.get("password") ?? "");
   const full = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
-  if (!(await bcrypt.compare(password, full.passwordHash))) return { error: "That password is incorrect." };
+  // Members who joined with Google or Discord have no password: being signed in and typing the username is the check.
+  if (full.passwordHash && !(await bcrypt.compare(password, full.passwordHash))) return { error: "That password is incorrect." };
   if (fd.get("confirm") !== user.username) return { error: `Type your username (${user.username}) to confirm.` };
 
   // Their public PSN summary goes too, so they drop off the leaderboards.
@@ -317,4 +318,15 @@ export async function deleteAccount(_: FormState, fd: FormData): Promise<FormSta
   await refreshEstimates(guided.map((g) => g.gameId));
   await destroySession();
   redirect("/?deleted=1");
+}
+
+/** Disconnects a Google or Discord sign-in, as long as the member still has another way in. */
+export async function disconnectOAuth(fd: FormData) {
+  const user = await requireUser("/settings");
+  const provider = String(fd.get("provider") ?? "");
+  const links = await prisma.oAuthAccount.findMany({ where: { userId: user.id }, select: { id: true, provider: true } });
+  const target = links.find((l) => l.provider === provider);
+  if (!target || (!user.passwordHash && links.length < 2)) return;
+  await prisma.oAuthAccount.delete({ where: { id: target.id } });
+  revalidatePath("/settings");
 }

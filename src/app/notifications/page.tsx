@@ -22,7 +22,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const me = await requireUser("/notifications");
   const { show } = await searchParams;
   const group: NoticeGroup = show && show in NOTICE_GROUPS ? (show as NoticeGroup) : "all";
-  const all = await notificationsFor(me.id);
+  const all = await notificationsFor(me);
   const since = me.notificationsSeenAt ?? me.createdAt;
   const items = group === "all" ? all : all.filter((i) => groupOf(i.kind) === group);
   const fresh = items.filter((i) => i.kind !== "trophies" && i.at > since);

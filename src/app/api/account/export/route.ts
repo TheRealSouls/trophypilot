@@ -19,6 +19,7 @@ export async function GET() {
       showActivity: true,
       createdAt: true,
       psn: { select: { onlineId: true, accountId: true, avatarUrl: true, verified: true, lastSyncedAt: true, createdAt: true } },
+      oauthAccounts: { select: { provider: true, label: true, createdAt: true } },
       games: { select: { progress: true, hasPlatinum: true, platinumAt: true, completedAt: true, game: { select: { title: true } } } },
       trophies: { select: { earnedAt: true, trophy: { select: { name: true, type: true, game: { select: { title: true } } } } } },
       guides: { select: { title: true, summary: true, createdAt: true, updatedAt: true, steps: { select: { kind: true, title: true, body: true } } } },

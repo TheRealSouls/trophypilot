@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { RegisterForm } from "../forms";
 import { StepsWithDemo } from "@/components/SiteDemo";
 import { SignInHelp } from "@/components/SignInHelp";
+import { OAuthButtons } from "../OAuthButtons";
 
 export const metadata: Metadata = { title: "Sign up" };
 
@@ -21,6 +22,7 @@ export default async function RegisterPage() {
       <div className="card p-6 sm:p-8">
         <h1 className="text-xl font-bold">Create your account</h1>
         <p className="mb-6 mt-1 text-sm text-muted">It&apos;s free. Linking PSN comes next.</p>
+        <OAuthButtons verb="Sign up" />
         <RegisterForm />
         <SignInHelp lead="Trouble signing up?" className="mt-6" />
       </div>

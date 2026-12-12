@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { login, register, verifySignInCode } from "@/actions/auth";
+import { finishOAuthSignup, login, register, verifySignInCode } from "@/actions/auth";
 import { SubmitButton, useKeepValuesAction } from "@/components/client";
 import { FormMessage } from "@/components/ui";
 import { COUNTRIES } from "@/lib/countries";
@@ -99,6 +99,39 @@ export function VerifyCodeForm() {
       <SubmitButton className="btn-primary w-full py-2.5" pending={pending} pendingText="Checking…">
         Continue
       </SubmitButton>
+    </form>
+  );
+}
+
+/** After Google or Discord: pick a username (we suggest one), a country if they like, and accept the terms. */
+export function FinishSignupForm({ suggested }: { suggested: string }) {
+  const [state, form, pending] = useKeepValuesAction(finishOAuthSignup, null);
+  return (
+    <form {...form} className="space-y-4">
+      <div>
+        <label htmlFor="username" className="label">Username</label>
+        <input id="username" name="username" defaultValue={suggested} autoComplete="username" required pattern="[A-Za-z0-9_]{3,20}" className="input" />
+        <p className="mt-1 text-xs text-faint">Your handle on TrophyPilot: 3 to 20 letters, numbers or underscores. It can&apos;t be changed later.</p>
+      </div>
+      <div>
+        <label htmlFor="country" className="label">Country (for country leaderboards)</label>
+        <select id="country" name="country" className="input" defaultValue="">
+          <option value="">Prefer not to say</option>
+          {Object.entries(COUNTRIES).map(([code, name]) => (
+            <option key={code} value={code}>{name}</option>
+          ))}
+        </select>
+      </div>
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" name="terms" required className="mt-1 h-4 w-4 accent-[var(--color-accent)]" />
+        <span className="text-muted">
+          I&apos;m at least 13 and I agree to the{" "}
+          <Link href="/terms" className="link" target="_blank">terms of service</Link> and{" "}
+          <Link href="/privacy" className="link" target="_blank">privacy policy</Link>.
+        </span>
+      </label>
+      <FormMessage state={state} />
+      <SubmitButton className="btn-primary w-full py-2.5" pending={pending} pendingText="Creating account…">Create account</SubmitButton>
     </form>
   );
 }

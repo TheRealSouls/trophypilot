@@ -68,6 +68,7 @@ model User {
   createdAt               DateTime  @default(now())
 
   psn                   PsnAccount?
+  oauthAccounts         OAuthAccount[]
   games                 UserGame[]
   trophies              UserTrophy[]
   sentRequests          Friendship[]         @relation("requester")
@@ -137,6 +138,25 @@ model Upload {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+// A Google or Discord account a member signs in with (src/lib/oauth.ts). Members who joined this way have
+// an empty passwordHash until they set one.
+model OAuthAccount {
+  id         String   @id @default(cuid())
+  userId     String
+  // GOOGLE | DISCORD
+  provider   String
+  // The provider's own id for the account (Google "sub", Discord user id).
+  providerId String
+  // Shown to the member in Settings so they know which account is connected (email or Discord name).
+  label      String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerId])
+  @@unique([userId, provider])
 }
 
 model PsnAccount {

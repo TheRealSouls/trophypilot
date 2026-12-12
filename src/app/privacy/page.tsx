@@ -25,6 +25,11 @@ export default function PrivacyPage() {
         <h3>When you create an account</h3>
         <ul>
           <li>Email address, username and a hashed password (we never store the password itself).</li>
+          <li>
+            If you sign up or log in with Google or Discord: the account&apos;s id, its confirmed email address, and its email
+            or Discord name so Settings can show which account is connected. We don&apos;t get your Google or Discord password,
+            and we don&apos;t post anything or read anything else from those accounts.
+          </li>
           <li>Optionally, your country and a short bio.</li>
           <li>Your privacy and leaderboard preferences.</li>
         </ul>

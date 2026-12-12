@@ -25,6 +25,12 @@ function Icon({ size = 18, className, children }: { size?: number; className?: s
 
 type P = { size?: number; className?: string };
 
+export const HomeIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 9 10 3l7 6v7.5a1 1 0 0 1-1 1h-3.5V12h-5v5.5H4a1 1 0 0 1-1-1V9Z" />
+  </Icon>
+);
+
 export const SearchIcon = (p: P) => (
   <Icon {...p}>
     <circle cx="8.5" cy="8.5" r="5.5" />
