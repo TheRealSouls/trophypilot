@@ -33,7 +33,9 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   return (
     <div className="mx-auto max-w-3xl">
       {fresh.length > 0 && <Seen />}
-      <PageHeader title="Notifications">Replies, comments and reactions to what you post, new followers, your trophies and notes from staff.</PageHeader>
+      <PageHeader title="Notifications">
+        Replies, comments and reactions to what you post, new followers, your trophies, news about games on your wishlist and notes from staff.
+      </PageHeader>
       <nav aria-label="Show" className="mb-6 flex flex-wrap gap-1.5">
         {(Object.entries(NOTICE_GROUPS) as [NoticeGroup, string][]).map(([k, label]) => (
           <Link
@@ -53,6 +55,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             ? "Staff haven't had to remove anything of yours."
             : group === "trophies"
               ? "Sync your trophies and the ones you earn show up here."
+              : group === "wishlist"
+                ? "Add games to your wishlist from their pages. When a trophy list goes up or a game comes out, it shows up here."
               : "When people reply to your threads, comment on or react to your updates or follow you, it shows up here."}
         </EmptyState>
       ) : (
@@ -83,7 +87,7 @@ function List({ title, items, fresh = false }: { title: string; items: NoticeIte
 function Row({ item: i, fresh }: { item: NoticeItem; fresh: boolean }) {
   const body = (
     <div className="flex items-start gap-3 px-4 py-3">
-      {i.kind === "trophies" && i.game ? (
+      {(i.kind === "trophies" || i.kind === "wishlist") && i.game ? (
         <GameArt title={i.game.title} hue={i.game.coverHue} iconUrl={i.game.iconUrl} size="sm" className="w-10 shrink-0" />
       ) : i.kind === "staff" ? (
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bad/10 text-bad" aria-hidden>

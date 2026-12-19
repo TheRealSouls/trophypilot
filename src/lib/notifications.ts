@@ -5,15 +5,16 @@ import { plainText } from "./rich-text";
 /**
  * A member's notifications: replies to their forum threads, comments and
  * reactions on their updates and posts, tips and ratings on their guides, new
- * followers, the trophies they earned, and notices from staff (content a
- * moderator removed, with the reason).
+ * followers, the trophies they earned, news about games on their wishlist (the
+ * trophy list went up, a list for another console appeared, the game came out),
+ * and notices from staff (content a moderator removed, with the reason).
  *
  * Only staff notices are stored (Notification). Everything else is read from
  * the tables it already lives in, newest first, so nothing extra is written
  * when someone reacts or comments. Each source is small and indexed by owner.
  */
 
-export type NoticeKind = "reply" | "comment" | "reaction" | "tip" | "rating" | "follow" | "trophies" | "staff";
+export type NoticeKind = "reply" | "comment" | "reaction" | "tip" | "rating" | "follow" | "trophies" | "wishlist" | "staff";
 export type Person = { username: string; name: string; avatar: string | null; avatarUrl: string | null; avatarHue: number };
 export type NoticeItem = {
   key: string;
@@ -35,11 +36,12 @@ export const NOTICE_GROUPS = {
   social: "Replies and comments",
   reactions: "Reactions",
   trophies: "Trophies",
+  wishlist: "Wishlist",
   staff: "From staff",
 } as const;
 export type NoticeGroup = keyof typeof NOTICE_GROUPS;
 export const groupOf = (k: NoticeKind): NoticeGroup =>
-  k === "reaction" ? "reactions" : k === "trophies" ? "trophies" : k === "staff" ? "staff" : "social";
+  k === "reaction" ? "reactions" : k === "trophies" ? "trophies" : k === "wishlist" ? "wishlist" : k === "staff" ? "staff" : "social";
 
 const PERSON = { username: true, avatar: true, avatarHue: true, psn: { select: { onlineId: true, avatarUrl: true } } } as const;
 type PersonRow = { username: string; avatar: string | null; avatarHue: number; psn: { onlineId: string; avatarUrl: string | null } | null };
@@ -54,7 +56,7 @@ const TAKE = 25;
 export async function notificationsFor(user: { id: string; createdAt: Date }): Promise<NoticeItem[]> {
   const userId = user.id;
   const notMe = { not: userId };
-  const [replies, comments, postReactions, tips, ratings, follows, earned, staff, myPosts, myComments, blocked] = await Promise.all([
+  const [replies, comments, postReactions, tips, ratings, follows, earned, staff, myPosts, myComments, blocked, wishlist] = await Promise.all([
     prisma.forumPost.findMany({
       where: { thread: { authorId: userId }, authorId: notMe },
       orderBy: { createdAt: "desc" },
@@ -103,6 +105,12 @@ export async function notificationsFor(user: { id: string; createdAt: Date }): P
     prisma.forumPost.findMany({ where: { authorId: userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, threadId: true, body: true } }),
     prisma.postComment.findMany({ where: { authorId: userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, body: true } }),
     blockedByMe(userId),
+    prisma.wishlistGame.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { createdAt: true, game: { select: { id: true, ...WISHLIST_GAME, releaseDate: true, trophiesAt: true } } },
+    }),
   ]);
 
   const otherReactions =
@@ -199,7 +207,69 @@ export async function notificationsFor(user: { id: string; createdAt: Date }): P
     items.push(item);
   }
 
+  items.push(...(await wishlistNews(wishlist)));
+
   return items.sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 80);
+}
+
+const WISHLIST_GAME = { slug: true, title: true, iconUrl: true, coverHue: true, platforms: true, titleKey: true } as const;
+type WishGame = { id: string; slug: string; title: string; iconUrl: string | null; coverHue: number; platforms: string; titleKey: string };
+const art = (g: WishGame) => ({ title: g.title, iconUrl: g.iconUrl, coverHue: g.coverHue });
+const platformsOf = (s: string) => s.split(",").map((p) => p.trim()).filter(Boolean);
+
+/**
+ * What happened to the games on a member's wishlist since they added them: the trophy list went up, a
+ * list for a console the game wasn't on before appeared (the PS5 version of a PS4 game), or it came
+ * out (IGDB's release date). Worked out from the games themselves, so nothing is stored.
+ */
+async function wishlistNews(wishlist: { createdAt: Date; game: WishGame & { releaseDate: Date | null; trophiesAt: Date | null } }[]): Promise<NoticeItem[]> {
+  if (!wishlist.length) return [];
+  const now = new Date();
+  const items: NoticeItem[] = [];
+  for (const { createdAt: since, game: g } of wishlist) {
+    if (g.trophiesAt && g.trophiesAt > since) {
+      items.push({ key: `wish-list:${g.id}`, kind: "wishlist", at: g.trophiesAt, text: `The trophy list for ${g.title} is up`, detail: "On your wishlist", href: `/games/${g.slug}`, game: art(g) });
+    }
+    if (g.releaseDate && g.releaseDate > since && g.releaseDate <= now) {
+      items.push({ key: `wish-out:${g.id}`, kind: "wishlist", at: g.releaseDate, text: `${g.title} is out now`, detail: "On your wishlist", href: `/games/${g.slug}`, game: art(g) });
+    }
+  }
+
+  // New lists for the same game (they share a titleKey) on a console none of the wishlisted lists cover.
+  const families = new Map<string, { since: Date; platforms: Set<string>; ids: Set<string> }>();
+  for (const { createdAt, game: g } of wishlist) {
+    if (!g.titleKey) continue;
+    const f = families.get(g.titleKey) ?? { since: createdAt, platforms: new Set<string>(), ids: new Set<string>() };
+    if (createdAt < f.since) f.since = createdAt;
+    platformsOf(g.platforms).forEach((p) => f.platforms.add(p));
+    f.ids.add(g.id);
+    families.set(g.titleKey, f);
+  }
+  if (families.size) {
+    const oldest = new Date(Math.min(...[...families.values()].map((f) => f.since.getTime())));
+    const siblings = await prisma.game.findMany({
+      where: { titleKey: { in: [...families.keys()] }, createdAt: { gt: oldest } },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, createdAt: true, ...WISHLIST_GAME },
+    });
+    for (const s of siblings) {
+      const f = families.get(s.titleKey);
+      if (!f || f.ids.has(s.id) || s.createdAt <= f.since) continue;
+      const added = platformsOf(s.platforms).filter((p) => !f.platforms.has(p));
+      if (!added.length) continue;
+      items.push({
+        key: `wish-new:${s.id}`,
+        kind: "wishlist",
+        at: s.createdAt,
+        text: `${s.title} has a new ${added.join(" and ")} trophy list`,
+        detail: "On your wishlist",
+        href: `/games/${s.slug}`,
+        game: art(s),
+      });
+    }
+  }
+  return items;
 }
 
 /**

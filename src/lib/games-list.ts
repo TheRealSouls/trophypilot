@@ -89,7 +89,8 @@ async function loadPage(f: GameFilters, sort: GameSort, page: number) {
   const order = {
     popular: Prisma.sql`r."players" DESC`,
     newest: Prisma.sql`r."newestList" DESC NULLS LAST`,
-    release: Prisma.sql`r."releaseDate" DESC NULLS LAST`,
+    // Out already, most recent first; games still to come (often a placeholder like 31 December) go after.
+    release: Prisma.sql`(r."releaseDate" <= NOW()) DESC NULLS LAST, r."releaseDate" DESC NULLS LAST`,
     easiest: Prisma.sql`r."difficulty" ASC NULLS LAST`,
     hardest: Prisma.sql`r."difficulty" DESC NULLS LAST`,
     shortest: Prisma.sql`r."hoursToPlatinum" ASC NULLS LAST`,
@@ -100,7 +101,9 @@ async function loadPage(f: GameFilters, sort: GameSort, page: number) {
     prisma.$queryRaw<{ id: string }[]>`
       SELECT r."id" FROM (
         SELECT DISTINCT ON (COALESCE(NULLIF(g."titleKey", ''), g."id"))
-          g."id", g."title", g."releaseDate", g."difficulty", g."hoursToPlatinum", g."players",
+          g."id", g."title", g."difficulty", g."hoursToPlatinum", g."players",
+          -- A game's release is its first list's: the PS5 list of an older game often has no date of its own.
+          MIN(g."releaseDate") OVER (PARTITION BY COALESCE(NULLIF(g."titleKey", ''), g."id")) AS "releaseDate",
           MAX(g."npCommunicationId") OVER (PARTITION BY COALESCE(NULLIF(g."titleKey", ''), g."id")) AS "newestList"
         FROM "Game" g
         WHERE ${filter}

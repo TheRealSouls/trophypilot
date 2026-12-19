@@ -148,9 +148,10 @@ export function NavAccount() {
   return (
     <>
       {me.psnVerified && <SyncMyTrophies />}
+      {/* On phones Messages lives in the account menu (the avatar's badge counts it), so the top bar fits. */}
       <Link
         href="/messages"
-        className="btn-ghost relative px-2.5"
+        className="btn-ghost relative hidden px-2.5 sm:inline-flex"
         aria-label={me.unread ? `Messages, ${me.unread} unread conversation${me.unread === 1 ? "" : "s"}` : "Messages"}
         title="Messages"
       >

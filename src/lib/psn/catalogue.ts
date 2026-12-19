@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { markOnlineTrophies } from "../online-trophies";
 import { prisma } from "../db";
 import { recomputeUserGame } from "../progress";
 import { trophySlugs } from "../trophy-slug";
@@ -228,7 +229,7 @@ export async function ensureGameTrophies(
   const slugs = trophySlugs(fresh, existing.flatMap((t) => (t.slug ? [t.slug] : [])));
 
   // One insert for the whole list; a concurrent import of the same game just skips.
-  await prisma.trophy.createMany({
+  const inserted = await prisma.trophy.createMany({
     data: fresh
       .map((t) => ({
         gameId: game.id,
@@ -245,6 +246,9 @@ export async function ensureGameTrophies(
     skipDuplicates: true,
   });
 
+  // A new list: mark the trophies that need online play (only new lists, so staff corrections stay).
+  if (!refresh && inserted.count > 0) await markOnlineTrophies(game.id).catch((err) => console.error("[online] marking failed", err));
+
   if (refresh) {
     // Everyone's completion on this list changes when it gains trophies.
     const players = await prisma.userGame.findMany({ where: { gameId: game.id }, select: { userId: true } });
@@ -254,8 +258,10 @@ export async function ensureGameTrophies(
   if (game.definedTrophies && def.trophies.length < game.definedTrophies) {
     await prisma.game.update({ where: { id: game.id }, data: { definedTrophies: def.trophies.length } });
   }
-  // Marks the list as recently loaded, so pruneUnusedLists leaves it alone for a month.
-  await prisma.game.update({ where: { id: game.id }, data: { listTriedAt: new Date() } });
+  // Marks the list as recently loaded, so pruneUnusedLists leaves it alone for a month. A list stored for the
+  // first time also gets trophiesAt, which tells members who wishlisted the game.
+  const now = new Date();
+  await prisma.game.update({ where: { id: game.id }, data: { listTriedAt: now, ...(!refresh && inserted.count > 0 ? { trophiesAt: now } : {}) } });
   return true;
 }
 

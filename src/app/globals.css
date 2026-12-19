@@ -85,6 +85,20 @@
 html {
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/*
+ * iPhone Safari zooms the whole page in when you tap a text box whose text is smaller than 16px, and
+ * leaves it zoomed. On phone-sized screens every text box gets at least 16px, so it never does.
+ * (Not in a layer, so it wins over text-sm on the box; boxes already bigger than 16px are left alone.)
+ */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(.text-lg):not(.text-xl):not(.text-2xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 body {

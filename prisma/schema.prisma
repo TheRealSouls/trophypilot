@@ -361,6 +361,9 @@ model Game {
   definedCounts      String?
   // When the background job last tried to load this list. Lists PSN refuses go to the back of the queue.
   listTriedAt        DateTime?
+  // When the list's trophies were first stored, for wishlist alerts ("the trophy list is up"). Lists loaded
+  // before this existed have none, so nobody gets alerts for old lists.
+  trophiesAt         DateTime?
   // Tracked players and members who have any list of this game, for "Most played" (refreshGamePopularity).
   players            Int       @default(0)
   // When we last looked for sibling trophy lists (other regions/platforms) next to this one.

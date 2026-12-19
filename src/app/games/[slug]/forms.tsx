@@ -174,7 +174,11 @@ export function WishlistButton({ gameId, wanted }: { gameId: string; wanted: boo
       }
     >
       <input type="hidden" name="gameId" value={gameId} />
-      <button className="btn-ghost" aria-pressed={shown}>
+      <button
+        className="btn-ghost"
+        aria-pressed={shown}
+        title="We'll tell you in Notifications when its trophy list goes up, a list for another console appears or it comes out."
+      >
         <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden>
           <path
             d="M10 16.5s-6-3.6-6-8.2A3.4 3.4 0 0 1 10 6a3.4 3.4 0 0 1 6 2.3c0 4.6-6 8.2-6 8.2Z"

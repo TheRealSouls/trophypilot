@@ -65,6 +65,8 @@ export function UserMenu({
   const count = (n: number) => (n > 0 ? <span className="ml-auto rounded-md bg-accent px-1.5 text-xs font-bold text-white">{n}</span> : null);
   // Unread messages have their own badge on the envelope next to this menu.
   const alerts = pending + (admin ? reports : 0);
+  // On phones the Messages button isn't in the top bar (no room), so the avatar counts unread conversations too.
+  const phoneAlerts = alerts + unread;
   const items: [string, string, React.ReactNode?][] = [
     [`/u/${username}`, "My profile"],
     ["/messages", "Messages", count(unread)],
@@ -99,18 +101,19 @@ export function UserMenu({
         aria-expanded={open}
         aria-controls="account-menu"
         aria-label={`Account menu for ${name}${unread > 0 ? `, ${unread} unread conversation${unread === 1 ? "" : "s"}` : ""}${pending > 0 ? `, ${pending} friend request${pending === 1 ? "" : "s"}` : ""}`}
-        className="flex items-center gap-2.5 rounded-lg border border-line bg-surface py-1 pl-1 pr-2.5 hover:border-faint"
+        className="flex items-center gap-2.5 rounded-lg border border-line bg-surface p-1 hover:border-faint sm:pr-2.5"
       >
         <span className="relative">
           {avatar}
-          {alerts > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
-              {alerts}
+          {phoneAlerts > 0 && (
+            <span className={clsx("absolute -right-1.5 -top-1.5 h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white", alerts > 0 ? "flex" : "flex sm:hidden")}>
+              <span className="sm:hidden">{phoneAlerts}</span>
+              <span className="hidden sm:inline">{alerts}</span>
             </span>
           )}
         </span>
         <span className="hidden max-w-40 truncate text-sm font-semibold sm:inline">{name}</span>
-        <ChevronDownIcon size={16} className={clsx("text-muted transition-transform", open && "rotate-180")} />
+        <ChevronDownIcon size={16} className={clsx("hidden text-muted transition-transform sm:block", open && "rotate-180")} />
       </button>
       {open && (
         <nav id="account-menu" aria-label="Account" className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-[var(--shadow-raised)]">
