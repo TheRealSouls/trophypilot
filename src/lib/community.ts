@@ -1,5 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
+import { badgeEarned, badgeRequirement, type Badge, type BadgeCounts } from "./badges";
+import { getBadges } from "./badge-list";
 import { friendState } from "./social";
 import { blockBetween } from "./blocks";
 
@@ -92,6 +94,7 @@ export async function unreadConversations(userId: string) {
 }
 
 // ─── Reputation ──────────────────────────────────────────────────────────────
+// Badges are the owner's list (src/lib/badges.ts); points and ranks are below.
 
 const POINTS = { thread: 5, reply: 2, guide: 25, tip: 3, tipUpvote: 2, update: 1, session: 3 } as const;
 
@@ -103,24 +106,14 @@ export const RANKS = [
   { min: 0, name: "Newcomer" },
 ] as const;
 
-type Counts = { threads: number; replies: number; guides: number; tips: number; tipUpvotes: number; updates: number; sessions: number };
-
-const BADGES: { name: string; hint: string; earned: (c: Counts) => boolean }[] = [
-  { name: "First post", hint: "Posted on the forums", earned: (c) => c.threads + c.replies >= 1 },
-  { name: "Conversation starter", hint: "Started 5 forum threads", earned: (c) => c.threads >= 5 },
-  { name: "Forum regular", hint: "Made 50 forum posts", earned: (c) => c.threads + c.replies >= 50 },
-  { name: "Forum veteran", hint: "Made 250 forum posts", earned: (c) => c.threads + c.replies >= 250 },
-  { name: "Guide writer", hint: "Published a guide", earned: (c) => c.guides >= 1 },
-  { name: "Guide master", hint: "Published 5 guides", earned: (c) => c.guides >= 5 },
-  { name: "Tipster", hint: "Shared 10 tips", earned: (c) => c.tips >= 10 },
-  { name: "Helpful", hint: "Tips upvoted 10 times", earned: (c) => c.tipUpvotes >= 10 },
-  { name: "Session host", hint: "Hosted 5 sessions", earned: (c) => c.sessions >= 5 },
-  { name: "Town crier", hint: "Posted 25 community updates", earned: (c) => c.updates >= 25 },
-];
+type Counts = { threads: number; replies: number; guides: number; tips: number; tipUpvotes: number; updates: number; sessions: number; clubs: number };
 
 export type Reputation = { points: number; rank: string; badges: { name: string; hint: string }[]; counts: Counts };
 
-function score(c: Counts): Reputation {
+/** What badges count, from a member's counts (see src/lib/badges.ts). */
+const badgeCounts = (c: Counts): BadgeCounts => ({ ...c, posts: c.threads + c.replies });
+
+function score(c: Counts, badges: Badge[]): Reputation {
   const points =
     c.threads * POINTS.thread +
     c.replies * POINTS.reply +
@@ -132,7 +125,7 @@ function score(c: Counts): Reputation {
   return {
     points,
     rank: RANKS.find((r) => points >= r.min)!.name,
-    badges: BADGES.filter((b) => b.earned(c)).map(({ name, hint }) => ({ name, hint })),
+    badges: badges.filter((b) => badgeEarned(b, badgeCounts(c))).map((b) => ({ name: b.name, hint: b.hint || badgeRequirement(b) })),
     counts: c,
   };
 }
@@ -149,7 +142,7 @@ export async function reputations(userIds: string[]): Promise<Map<string, Reputa
   const out = new Map<string, Reputation>();
   if (!ids.length) return out;
   const where = { authorId: { in: ids } };
-  const [threads, posts, guides, tips, updates, sessions, upvotes] = await Promise.all([
+  const [threads, posts, guides, tips, updates, sessions, upvotes, clubs, badges] = await Promise.all([
     prisma.forumThread.groupBy({ by: ["authorId"], where, _count: { _all: true } }),
     prisma.forumPost.groupBy({ by: ["authorId"], where, _count: { _all: true } }),
     prisma.guide.groupBy({ by: ["authorId"], where: { ...where, status: "PUBLISHED" }, _count: { _all: true } }),
@@ -159,6 +152,8 @@ export async function reputations(userIds: string[]): Promise<Map<string, Reputa
     prisma.$queryRaw<{ authorId: string; n: bigint }[]>`
       SELECT t."authorId", count(*) AS n FROM "TipVote" v JOIN "Tip" t ON t.id = v."tipId"
       WHERE v.value = 1 AND t."authorId" IN (${Prisma.join(ids)}) GROUP BY t."authorId"`,
+    prisma.clubMember.groupBy({ by: ["userId"], where: { userId: { in: ids } }, _count: { _all: true } }),
+    getBadges(),
   ]);
   const get = (rows: { authorId?: string | null; hostId?: string; _count: { _all: number } }[], id: string) =>
     rows.find((r) => (r.authorId ?? r.hostId) === id)?._count._all ?? 0;
@@ -175,7 +170,8 @@ export async function reputations(userIds: string[]): Promise<Map<string, Reputa
         tipUpvotes: Number(upvotes.find((u) => u.authorId === id)?.n ?? 0),
         updates: get(updates, id),
         sessions: get(sessions, id),
-      }),
+        clubs: clubs.find((r) => r.userId === id)?._count._all ?? 0,
+      }, badges),
     );
   }
   return out;

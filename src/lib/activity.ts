@@ -1,3 +1,4 @@
+import { openSessionWhere } from "./sessions";
 import { prisma } from "./db";
 import { cached } from "./cache";
 import { parseCounts } from "./psn/real";
@@ -242,10 +243,10 @@ async function loadNewDlc(take: number) {
     .slice(0, take);
 }
 
-/** The most recently created sessions that haven't started yet. */
+/** The most recently created sessions that haven't ended yet. */
 export function latestSessions(take: number) {
   return prisma.session.findMany({
-    where: { startsAt: { gte: new Date() } },
+    where: openSessionWhere(),
     orderBy: { createdAt: "desc" },
     take,
     include: {

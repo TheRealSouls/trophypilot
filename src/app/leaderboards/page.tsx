@@ -19,6 +19,7 @@ import {
   type Metric,
   type Period,
   type Scope,
+  deepBoardPosition,
 } from "@/lib/leaderboard";
 import { COUNTRIES, countryName, flag } from "@/lib/countries";
 import { isDemoMode } from "@/lib/psn/sync";
@@ -82,6 +83,12 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
       : sp.find
         ? ((await prisma.user.findUnique({ where: { username: sp.find.toLowerCase() }, select: { id: true } }))?.id ?? null)
         : null;
+  // All-time boards by PSN totals run to thousands of players: work out the page from the member's place.
+  const deep = sp.find && findId && deepBoard ? await deepBoardPosition(findId, { metric, scope, country }, PER_PAGE) : null;
+  if (deep) {
+    const p = new URLSearchParams({ scope, period, metric, ...(scope === "country" ? { country } : {}), ...(deep.page > 1 ? { page: String(deep.page) } : {}) });
+    redirect(`/leaderboards?${p}#rank-${deep.key}`);
+  }
   if (sp.find && findId) {
     const all = await getLeaderboard({ metric, period, scope, country, viewerId: user?.id ?? null, limit: MAX_PAGES * PER_PAGE });
     const i = all.findIndex((r) => r.userId === findId);
@@ -156,6 +163,12 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
                     <>
                       #{formatNumber(myRanks.country.rank)}
                       <span className="ml-2 text-sm font-normal text-muted">of {formatNumber(myRanks.country.of)}</span>
+                      <Link
+                        href={href({ scope: "country", country: myRanks.country.code, period: "all", metric: "points", page: "1", find: "me" })}
+                        className="mt-1 block text-sm font-semibold text-accent-text underline-offset-4 hover:underline"
+                      >
+                        Jump to my country rank
+                      </Link>
                     </>
                   ) : (
                     <span className="text-sm font-normal text-muted">

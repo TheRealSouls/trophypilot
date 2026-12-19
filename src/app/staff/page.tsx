@@ -30,8 +30,8 @@ type Tab = "overview" | "online" | "requests" | "members" | "staff" | "rules" | 
 
 /**
  * The staff dashboard. Moderators see the community tools (reports, online
- * flags, warnings and short suspensions); admins also manage moderators and
- * the forum rules; the owner also appoints admins and can delete accounts.
+ * flags, warnings and short suspensions); admins also manage moderators; the
+ * owner also writes the forum and guide rules, appoints admins and can delete accounts.
  */
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ tab?: string; q?: string; who?: string; what?: string; page?: string }> }) {
   const me = await requireUser("/staff");
@@ -43,7 +43,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     ["online", "Online flags"],
     ["requests", "Guide requests"],
     ["members", "Members"],
-    ["rules", "Rules"],
+    // The forum and guide rules are the owner's to write.
+    ...(isOwner(me) ? ([["rules", "Rules"]] as [Tab, string][]) : []),
     ...(isAdmin(me) ? ([["staff", "Staff"], ["home", "Home page"], ["players", "PSN players"]] as [Tab, string][]) : []),
     ["log", "Audit log"],
   ];
@@ -54,9 +55,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-5xl">
       <PageHeader kicker={role} title={isOwner(me) ? "Owner dashboard" : isAdmin(me) ? "Admin dashboard" : "Moderation centre"}>
         {isOwner(me)
-          ? "Full access: everything admins can do, plus appointing admins and deleting accounts."
+          ? "Full access: everything admins can do, plus the forum and guide rules, appointing admins and deleting accounts."
           : isAdmin(me)
-            ? "Manage members, moderators, content and the forum rules. Appointing admins and deleting accounts are for the owner."
+            ? "Manage members, moderators and content. The rules, appointing admins and deleting accounts are for the owner."
             : "Review reports and online flags, warn members and give short suspensions. Site settings are for admins."}
       </PageHeader>
       <nav aria-label="Dashboard sections" className="mb-6 flex flex-wrap gap-1.5">
@@ -72,10 +73,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
       {tab === "overview" && <Overview />}
       {tab === "online" && <OnlineFlags />}
-      {tab === "members" && <Members me={me} q={sp.q ?? ""} />}
+      {tab === "members" && <Members me={me} q={sp.q ?? ""} page={Math.max(1, Number(sp.page) || 1)} />}
       {tab === "staff" && isAdmin(me) && <StaffList me={me} />}
       {tab === "requests" && <GuideRequests />}
-      {tab === "rules" && <Rules />}
+      {tab === "rules" && isOwner(me) && <Rules />}
       {tab === "home" && isAdmin(me) && <HomeBackgroundForm url={await getSetting(HOME_BACKGROUND_KEY)} />}
       {tab === "players" && isAdmin(me) && <ImportPlayers />}
       {tab === "log" && <AuditLog who={sp.who ?? ""} what={sp.what ?? ""} page={Number(sp.page) || 1} />}
@@ -265,9 +266,11 @@ async function OnlineFlags() {
 
 type Me = { id: string; role: string };
 
-async function Members({ me, q }: { me: Me; q: string }) {
+const MEMBERS_PER_PAGE = 50;
+
+async function Members({ me, q, page }: { me: Me; q: string; page: number }) {
   const needle = q.trim();
-  const [found, suspended] = await Promise.all([
+  const [found, suspended, total, everyone] = await Promise.all([
     needle
       ? prisma.user.findMany({
           where: { OR: [{ username: { contains: needle.toLowerCase() } }, { psn: { onlineId: { contains: needle, mode: "insensitive" } } }] },
@@ -276,7 +279,21 @@ async function Members({ me, q }: { me: Me; q: string }) {
         })
       : [],
     prisma.user.findMany({ where: { suspendedUntil: { gt: new Date() } }, orderBy: { suspendedUntil: "asc" }, take: 50, select: memberSelect }),
+    prisma.user.count(),
+    // Everyone, newest first: a page at a time, staff only.
+    prisma.user.findMany({
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * MEMBERS_PER_PAGE,
+      take: MEMBERS_PER_PAGE,
+      select: { id: true, username: true, role: true, createdAt: true, suspendedUntil: true, psn: { select: { onlineId: true, verified: true } } },
+    }),
   ]);
+  const posts = new Map(
+    (
+      await prisma.forumPost.groupBy({ by: ["authorId"], where: { authorId: { in: everyone.map((u) => u.id) } }, _count: { _all: true } })
+    ).map((r) => [r.authorId, r._count._all]),
+  );
+  const pages = Math.max(1, Math.ceil(total / MEMBERS_PER_PAGE));
   return (
     <div className="space-y-8">
       <form action="/staff" className="flex gap-2" role="search">
@@ -298,6 +315,46 @@ async function Members({ me, q }: { me: Me; q: string }) {
           </ul>
         ) : (
           <p className="text-sm text-muted">Nobody is suspended.</p>
+        )}
+      </section>
+      <section aria-labelledby="all-members">
+        <h2 id="all-members" className="mb-1 text-sm font-bold uppercase tracking-wider">
+          All members ({formatNumber(total)})
+        </h2>
+        <p className="mb-3 text-sm text-muted">Newest first. Only staff see this list. Open a member to warn, suspend or change their role.</p>
+        <div className="card overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
+              <tr>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Member</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">PSN</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Role</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Forum posts</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Joined</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {everyone.map((u) => (
+                <tr key={u.id}>
+                  <td className="px-4 py-2.5">
+                    <Link href={`/staff?tab=members&q=${encodeURIComponent(u.username)}`} className="font-semibold hover:underline hover:underline-offset-4">
+                      {u.username}
+                    </Link>
+                    {u.suspendedUntil && u.suspendedUntil > new Date() && <span className="ml-2 text-xs font-semibold text-bad">Suspended</span>}
+                  </td>
+                  <td className="px-4 py-2.5 text-muted">{u.psn ? `${u.psn.onlineId}${u.psn.verified ? "" : " (not verified)"}` : "None"}</td>
+                  <td className="px-4 py-2.5">{STAFF_BADGES[u.role]?.label ?? "Member"}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{formatNumber(posts.get(u.id) ?? 0)}</td>
+                  <td className="px-4 py-2.5 text-muted">{formatDate(u.createdAt, { day: "numeric", month: "short", year: "numeric" })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {pages > 1 && (
+          <div className="mt-4">
+            <Pager page={page} pages={pages} href={(p) => `/staff?tab=members&page=${p}`} label="Member pages" />
+          </div>
         )}
       </section>
     </div>
@@ -400,7 +457,7 @@ async function StaffList({ me }: { me: Me }) {
   );
 }
 
-/** Both sets of rules, rule by rule, with who last changed them. Any staff member can edit; every save is logged. */
+/** Both sets of rules, rule by rule, with who last changed them. Only the owner edits; every save is logged. */
 async function Rules() {
   const [forum, guide, history] = await Promise.all([
     prisma.siteSetting.findUnique({ where: { key: FORUM_RULES_KEY } }),

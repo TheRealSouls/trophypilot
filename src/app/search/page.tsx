@@ -1,3 +1,4 @@
+import { openSessionWhere } from "@/lib/sessions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { plainText } from "@/lib/rich-text";
@@ -92,8 +93,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         want("sessions")
           ? prisma.session.findMany({
               where: {
-                startsAt: { gte: new Date() },
-                OR: [{ title: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }, { game: { title: { contains: q, mode: "insensitive" } } }],
+                ...openSessionWhere(),
+                AND: [{ OR: [{ title: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }, { game: { title: { contains: q, mode: "insensitive" } } }] }],
               },
               take,
               include: { game: true, _count: { select: { members: true } } },

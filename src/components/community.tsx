@@ -25,7 +25,7 @@ import { Avatar } from "./ui";
 
 const postInclude = {
   author: { select: { id: true, username: true, avatarHue: true, avatar: true, profileCard: true, psn: { select: { onlineId: true, avatarUrl: true } } } },
-  club: { select: { name: true, slug: true } },
+  club: { select: { name: true, slug: true, avatar: true } },
   // The game of an automatic platinum post.
   game: { select: { slug: true, title: true, iconUrl: true, coverHue: true } },
   reactions: { select: { emoji: true, userId: true } },
@@ -85,7 +85,8 @@ export async function PostList({ posts, viewer, empty }: { posts: FeedPost[]; vi
                   {name}
                 </Link>
                 {p.club && (
-                  <Link href={`/clubs/${p.club.slug}`} className="chip hover:text-text">
+                  <Link href={`/clubs/${p.club.slug}`} className="chip gap-1.5 pl-1 hover:text-text">
+                    <Avatar name={p.club.name} hue={p.club.name.length * 37} avatar={p.club.avatar} size={18} />
                     {p.club.name}
                   </Link>
                 )}

@@ -1,3 +1,4 @@
+import { openSessionWhere } from "@/lib/sessions";
 import type { Metadata } from "next";
 import { Pager } from "@/components/Pager";
 import Link from "next/link";
@@ -71,10 +72,13 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
   return (
     <div className={accent}>
       <ProfileHeader owner={owner} stats={stats} relation={relation} viewerId={viewerId} />
-      {/* The header shows first; the vault and the tab stream in after it. */}
-      <Suspense fallback={<Skeleton className="mb-8 h-40 w-full" />}>
-        <TrophyVault userId={owner.id} isOwner={relation === "SELF"} />
-      </Suspense>
+      {/* The header shows first; the vault and the tab stream in after it. The vault is part of the main profile page
+          only, so the other tabs open straight onto what was asked for. */}
+      {tab === "games" && (
+        <Suspense fallback={<Skeleton className="mb-8 h-40 w-full" />}>
+          <TrophyVault userId={owner.id} isOwner={relation === "SELF"} />
+        </Suspense>
+      )}
       {relation === "SELF" && <TodaysSessions userId={owner.id} />}
       {!owner.psn?.verified && relation === "SELF" && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-accent/50 bg-accent/10 px-4 py-3">
@@ -113,7 +117,7 @@ export default async function ProfilePage({ params, searchParams }: { params: Pr
 async function TodaysSessions({ userId }: { userId: string }) {
   const now = new Date();
   const soon = await prisma.sessionMember.findMany({
-    where: { userId, session: { startsAt: { gt: new Date(now.getTime() - 60 * 60_000), lte: new Date(now.getTime() + 24 * 3_600_000) } } },
+    where: { userId, session: { ...openSessionWhere(now), startsAt: { lte: new Date(now.getTime() + 24 * 3_600_000) } } },
     orderBy: { session: { startsAt: "asc" } },
     take: 5,
     select: { session: { select: { id: true, title: true, startsAt: true, platform: true, game: { select: { title: true } } } } },
@@ -623,7 +627,8 @@ async function Milestones({ userId, stats, isOwner }: { userId: string; stats: A
       include: { trophy: { include: { game: true } } },
     }),
   ]);
-  const achieved = milestones.filter((m) => m.achieved).sort((a, b) => (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0));
+  // Newest first: the latest milestone is the one people come to see.
+  const achieved = milestones.filter((m) => m.achieved).sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
   const next = milestones.filter((m) => !m.achieved).slice(0, 4);
   const icon = { trophy: "BRONZE", platinum: "PLATINUM", rare: "GOLD", complete: "SILVER" } as const;
 

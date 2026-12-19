@@ -6,6 +6,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import {
+  COMMENTS_OPEN_AFTER_END_MS,
+  DEFAULT_MINUTES,
+  DURATIONS,
+  LATE_START_GRACE_MS,
+  MAX_AHEAD_DAYS,
+  openSessionWhere,
+  sessionEnd,
+  sessionState,
+} from "@/lib/sessions";
 import { logStaff } from "@/lib/staff";
 import { notifyRemoval, removalFrom } from "@/lib/removals";
 import { requireUser } from "@/lib/auth";
@@ -116,7 +126,15 @@ const sessionSchema = z.object({
   title: z.string().trim().min(4, "Title is too short.").max(100),
   description: z.string().trim().max(500).optional(),
   platform: z.enum(["PS5", "PS4", "PS3", "PSVITA"]),
-  startsAt: z.coerce.date().refine((d) => d.getTime() > Date.now() - 60_000, "Start time must be in the future."),
+  startsAt: z.coerce
+    .date({ error: "Pick a date and time for the session." })
+    .refine((d) => d.getTime() >= Date.now() - LATE_START_GRACE_MS, "That time has passed. Pick a time from now on.")
+    .refine((d) => d.getTime() <= Date.now() + MAX_AHEAD_DAYS * 86_400_000, "Sessions can be planned up to 2 years ahead."),
+  durationMinutes: z.coerce
+    .number()
+    .int()
+    .refine((m) => (DURATIONS as readonly number[]).includes(m), "Pick how long the session runs.")
+    .default(DEFAULT_MINUTES),
   slots: z.coerce.number().int().min(2).max(16),
 });
 
@@ -134,13 +152,18 @@ export async function createSession(_: FormState, fd: FormData): Promise<FormSta
   const trophies = wanted.length
     ? await prisma.trophy.findMany({ where: { id: { in: wanted }, gameId: parsed.data.gameId }, select: { id: true } })
     : [];
-  // At most a handful of upcoming sessions per host.
-  if ((await prisma.session.count({ where: { hostId: user.id, startsAt: { gte: new Date() } } })) >= 5) {
-    return { error: "You're hosting 5 upcoming sessions already. Cancel one or wait for one to finish." };
+  // At most a handful of upcoming or live sessions per host.
+  if ((await prisma.session.count({ where: { hostId: user.id, ...openSessionWhere() } })) >= 5) {
+    return { error: "You're hosting 5 sessions already. Cancel one or wait for one to finish." };
   }
+  const { durationMinutes, ...data } = parsed.data;
+  // A start a few minutes ago (the form took a while) means "now".
+  const startsAt = new Date(Math.max(data.startsAt.getTime(), Date.now()));
   const s = await prisma.session.create({
     data: {
-      ...parsed.data,
+      ...data,
+      startsAt,
+      endsAt: new Date(startsAt.getTime() + durationMinutes * 60_000),
       hostId: user.id,
       members: { create: { userId: user.id } },
       trophies: { create: trophies.map((t) => ({ trophyId: t.id })) },
@@ -164,7 +187,9 @@ export async function addSessionComment(_: FormState, fd: FormData): Promise<For
   const body = String(fd.get("body") ?? "").trim();
   if (body.length < 2) return { error: "Write something first." };
   if (body.length > 1000) return { error: "Keep comments under 1,000 characters." };
-  if (!(await prisma.session.findUnique({ where: { id: sessionId }, select: { id: true } }))) return { error: "That session was cancelled." };
+  const session = await prisma.session.findUnique({ where: { id: sessionId }, select: { startsAt: true, endsAt: true } });
+  if (!session) return { error: "That session was cancelled." };
+  if (Date.now() > sessionEnd(session).getTime() + COMMENTS_OPEN_AFTER_END_MS) return { error: "Comments closed a day after the session ended." };
   await prisma.sessionComment.create({ data: { sessionId, authorId: user.id, body } });
   revalidatePath(`/sessions/${sessionId}`);
   return { ok: "Comment posted." };
@@ -188,6 +213,8 @@ export async function toggleSession(fd: FormData) {
   const sessionId = String(fd.get("sessionId"));
   const session = await prisma.session.findUnique({ where: { id: sessionId }, include: { _count: { select: { members: true } } } });
   if (!session) return;
+  // Once it's over the line-up is history: nobody joins or leaves.
+  if (sessionState(session) === "ended") return;
   const member = await prisma.sessionMember.findUnique({ where: { sessionId_userId: { sessionId, userId: user.id } } });
   if (member) {
     if (session.hostId === user.id) {
@@ -202,4 +229,15 @@ export async function toggleSession(fd: FormData) {
     await prisma.sessionMember.create({ data: { sessionId, userId: user.id } });
   }
   revalidatePath("/sessions", "layout");
+}
+
+/** The host ends a live session early (everyone's done, or it fell through). */
+export async function endSessionNow(fd: FormData) {
+  const user = await requireUser();
+  const sessionId = String(fd.get("sessionId"));
+  const session = await prisma.session.findUnique({ where: { id: sessionId }, select: { hostId: true, startsAt: true, endsAt: true } });
+  if (!session || session.hostId !== user.id || sessionState(session) !== "live") return;
+  await prisma.session.update({ where: { id: sessionId }, data: { endsAt: new Date() } });
+  revalidatePath("/sessions", "layout");
+  revalidatePath("/");
 }

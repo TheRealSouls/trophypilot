@@ -65,9 +65,14 @@ export default async function ForumUserPage({ params }: { params: Promise<Params
       </StatGrid>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">Badges</h2>
+        <h2 className="mb-3 flex items-baseline gap-3 text-sm font-bold uppercase tracking-wide">
+          Badges
+          <Link href="/forums/badges" className="link text-xs font-semibold normal-case tracking-normal">
+            All badges and how to earn them
+          </Link>
+        </h2>
         {rep.badges.length === 0 ? (
-          <p className="text-sm text-muted">No badges yet. They come from posting, starting threads, writing guides and sharing tips.</p>
+          <p className="text-sm text-muted">No badges yet. They come from posting, starting threads, writing guides, sharing tips and joining clubs.</p>
         ) : (
           <ul className="flex flex-wrap gap-2">
             {rep.badges.map((b) => (

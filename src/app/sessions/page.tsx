@@ -4,18 +4,21 @@ import { plainText } from "@/lib/rich-text";
 import { prisma } from "@/lib/db";
 import { getSessionUserId } from "@/lib/auth";
 import { flag } from "@/lib/countries";
-import { formatDate } from "@/lib/utils";
+import { openSessionWhere, sessionEnd, sessionState } from "@/lib/sessions";
+import { redirect } from "next/navigation";
 import { toggleSession } from "@/actions/community";
 import { GameArt } from "@/components/art";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { LocalTime, TimeZoneNote } from "@/components/LocalTime";
-import { SessionForm } from "./SessionForm";
+import { Globe } from "@/components/Globe";
 
 export const metadata: Metadata = { title: "Sessions", description: "Boosting and co-op sessions for online trophies." };
 
 export default async function SessionsPage({ searchParams }: { searchParams: Promise<{ new?: string; show?: string }> }) {
   const sp = await searchParams;
+  // Old "Host a session" links from game pages.
+  if (sp.new) redirect(`/sessions/new?game=${encodeURIComponent(sp.new)}`);
   const viewerId = await getSessionUserId();
   // Signed in: sessions for games in your library (any of their lists), plus ones you host or joined. "All" shows everything.
   const showAll = !viewerId || sp.show === "all";
@@ -34,9 +37,10 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
           { members: { some: { userId: viewerId! } } },
         ],
       };
-  const [sessions, initialGame, allCount] = await Promise.all([
+  const now = new Date();
+  const [sessions, allCount] = await Promise.all([
     prisma.session.findMany({
-      where: { startsAt: { gte: new Date(Date.now() - 2 * 3600_000) }, ...mine },
+      where: { AND: [openSessionWhere(now), mine] },
       orderBy: { startsAt: "asc" },
       include: {
         game: true,
@@ -45,18 +49,24 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
         _count: { select: { trophies: true, comments: true } },
       },
     }),
-    viewerId && sp.new ? prisma.game.findUnique({ where: { id: sp.new }, select: { id: true, title: true, platforms: true } }) : null,
-    showAll ? 0 : prisma.session.count({ where: { startsAt: { gte: new Date(Date.now() - 2 * 3600_000) } } }),
+    showAll ? 0 : prisma.session.count({ where: openSessionWhere(now) }),
   ]);
 
   return (
     <div>
-      <PageHeader kicker="Online trophies" title="Sessions">
-        Team up for online, co-op and multiplayer trophies. Join a session or host your own.
-      </PageHeader>
-      <TimeZoneNote className="mb-4 text-sm text-muted" />
-      {viewerId && (
-        <nav aria-label="Which sessions" className="mb-5 flex flex-wrap gap-2">
+      <div className="flex items-center justify-between gap-6">
+        <div className="min-w-0">
+          <PageHeader kicker="Online trophies" title="Sessions">
+            Team up for online, co-op and multiplayer trophies. Join a session or host your own. When it starts, get together in a PlayStation
+            party and go for the trophies.
+          </PageHeader>
+          <TimeZoneNote className="-mt-4 mb-6 text-sm text-muted" />
+        </div>
+        <Globe className="mb-6 hidden w-36 shrink-0 sm:block lg:mr-8 lg:w-40" />
+      </div>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        {viewerId && (
+        <nav aria-label="Which sessions" className="flex flex-wrap gap-2">
           <Link href="/sessions" aria-current={!showAll ? "page" : undefined} className={`chip min-h-7 px-3 ${!showAll ? "chip-active" : ""}`}>
             Games I own
           </Link>
@@ -64,12 +74,16 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
             All sessions
           </Link>
         </nav>
-      )}
-      <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-3">
+        )}
+        <Link href={viewerId ? "/sessions/new" : "/login?next=/sessions/new"} className="btn-primary ml-auto">
+          Host a session
+        </Link>
+      </div>
+      <div>
+        <div className="grid gap-3 lg:grid-cols-2">
           {sessions.length === 0 &&
             (showAll ? (
-              <EmptyState title="No upcoming sessions">Be the first to host one.</EmptyState>
+              <EmptyState title="No sessions coming up">Be the first to host one.</EmptyState>
             ) : (
               <EmptyState
                 title="No sessions for your games"
@@ -87,6 +101,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
           {sessions.map((s) => {
             const joined = s.members.some((m) => m.userId === viewerId);
             const full = s.members.length >= s.slots;
+            const live = sessionState(s, now) === "live";
             return (
               <article key={s.id} id={s.id} className="card scroll-mt-24 p-5 target:border-accent-text">
                 <div className="flex flex-wrap items-start gap-4">
@@ -104,7 +119,13 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
                     </h2>
                     {s.description && <p className="line-clamp-2 text-sm text-muted">{plainText(s.description)}</p>}
                     <div className="mt-2 text-sm">
-                      <LocalTime date={s.startsAt} weekday className="font-semibold" />{" "}
+                      {live ? (
+                        <span className="font-semibold text-accent-text">
+                          Live now, until <LocalTime date={sessionEnd(s)} timeOnly />
+                        </span>
+                      ) : (
+                        <LocalTime date={s.startsAt} weekday className="font-semibold" />
+                      )}{" "}
                       <span className="text-muted">
                         · hosted by{" "}
                         <Link href={`/u/${s.host.username}`} className="underline underline-offset-2 hover:text-text">{s.host.psn?.onlineId ?? s.host.username}</Link>{" "}
@@ -113,6 +134,7 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-2">
+                    {live && <span className="chip border-accent-text/50 font-semibold text-accent-text">Live</span>}
                     <span className={`chip ${full ? "border-bad/40 text-bad" : "border-good/40 text-good"}`}>
                       {s.members.length}/{s.slots} {full ? "full" : "joined"}
                     </span>
@@ -156,18 +178,6 @@ export default async function SessionsPage({ searchParams }: { searchParams: Pro
             );
           })}
         </div>
-        <aside>
-          <section className="card sticky top-24 p-5">
-            <h2 className="mb-4 font-bold">Host a session</h2>
-            {viewerId ? (
-              <SessionForm initialGame={initialGame} />
-            ) : (
-              <p className="text-sm text-muted">
-                <Link href="/login?next=/sessions" className="link">Log in</Link> to host a session.
-              </p>
-            )}
-          </section>
-        </aside>
       </div>
     </div>
   );

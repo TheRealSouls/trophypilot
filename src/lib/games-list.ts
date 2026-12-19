@@ -53,6 +53,8 @@ export function gameGenres() {
 export async function warmGamesList() {
   const none = { q: "", platform: "", genre: "", online: false };
   for (const platform of ["", ...GAME_PLATFORMS]) await gamesListPage({ ...none, platform }, "popular", 1);
+  // The other orders people pick most, so their first page isn't worked out while someone waits.
+  for (const sort of ["newest", "release"] as const) await gamesListPage(none, sort, 1);
   await gameGenres();
 }
 

@@ -1,25 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FORUM_TABS } from "@/lib/forum";
+import { forumTabsFor } from "@/lib/forum";
 import { DEFAULT_FORUM_RULES, parseRules } from "@/lib/forum-rules";
 import { FORUM_RULES_KEY, getSetting } from "@/lib/site-settings";
 import { RichText } from "@/components/RichText";
 import { PageHeader, TabLinks } from "@/components/ui";
+import { getCurrentUser } from "@/lib/auth";
+import { isOwner } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Forum rules", description: "What's welcome on the forums and what isn't." };
 
-// Owners and admins edit the rules on the staff dashboard; a minute later everyone sees the change.
-export const revalidate = 60;
-
+// The owner edits the rules on the staff dashboard (Rules tab). Saving refreshes this page.
 export default async function ForumRulesPage() {
-  const rules = parseRules((await getSetting(FORUM_RULES_KEY)) ?? DEFAULT_FORUM_RULES);
+  const [rules, viewer] = await Promise.all([getSetting(FORUM_RULES_KEY).then((v) => parseRules(v ?? DEFAULT_FORUM_RULES)), getCurrentUser()]);
   return (
     <div>
       <PageHeader kicker="Community" title="Forum rules">
         Short version: be the kind of member you&apos;d want replying to your thread.
+        {viewer && isOwner(viewer) && (
+          <>
+            {" "}
+            <Link href="/staff?tab=rules" className="link font-semibold">
+              Edit the rules
+            </Link>
+          </>
+        )}
       </PageHeader>
       <div className="mb-6">
-        <TabLinks tabs={FORUM_TABS} active="rules" />
+        <TabLinks tabs={forumTabsFor(viewer)} active="rules" />
       </div>
       <ol className="card max-w-3xl divide-y divide-line">
         {rules.map(({ title, text }, i) => (

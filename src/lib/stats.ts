@@ -69,7 +69,11 @@ export type Milestone = {
 };
 
 const TROPHY_MILESTONES = [1, 10, 50, 100, 250, 500, 1000, 1500, 2000, 2500, 5000, 7500, 10000, 15000, 20000, 25000];
-const PLATINUM_MILESTONES = [1, 5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500];
+/** The early platinums, then every 100th with no ceiling (up to the next one still to get). */
+function platinumMilestones(have: number) {
+  const hundreds = Array.from({ length: Math.floor(have / 100) + 1 }, (_, i) => (i + 1) * 100);
+  return [1, 5, 10, 25, 50, 75, ...hundreds];
+}
 const ULTRA_MILESTONES = [1, 10, 25, 50, 100, 250];
 const COMPLETE_MILESTONES = [1, 10, 25, 50, 100];
 
@@ -124,7 +128,7 @@ export async function getMilestones(userId: string, stats: UserStats): Promise<M
         gameSlug: t?.slug,
       };
     }),
-    ...PLATINUM_MILESTONES.map((n): Milestone => {
+    ...platinumMilestones(plats.length).map((n): Milestone => {
       const p = plats[n - 1];
       return {
         key: `p${n}`,

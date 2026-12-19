@@ -604,6 +604,8 @@ model Session {
   description String?
   platform    String
   startsAt    DateTime
+  // When it ends (the host picks a length, or ends it early). Empty on sessions made before this: they ran 2 hours.
+  endsAt      DateTime?
   slots       Int      @default(4)
   createdAt   DateTime @default(now())
 
@@ -614,6 +616,7 @@ model Session {
   comments SessionComment[]
 
   @@index([startsAt])
+  @@index([endsAt])
 }
 
 // Trophies a session is going for, picked from the game's list.

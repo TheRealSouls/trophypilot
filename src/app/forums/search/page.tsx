@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { FORUM_TABS } from "@/lib/forum";
+import { forumTabsFor } from "@/lib/forum";
+import { getCurrentUser } from "@/lib/auth";
 import { plainText } from "@/lib/rich-text";
 import { timeAgo } from "@/lib/utils";
 import { EmptyState, PageHeader, TabLinks } from "@/components/ui";
@@ -43,7 +44,7 @@ export default async function ForumSearchPage({ searchParams }: { searchParams: 
         Find threads by title and posts by what they say.
       </PageHeader>
       <div className="mb-6">
-        <TabLinks tabs={FORUM_TABS} active="forums" />
+        <TabLinks tabs={forumTabsFor(await getCurrentUser())} active="forums" />
       </div>
       <ForumSearchBox q={q} />
       {q.length < 2 ? (

@@ -8,7 +8,7 @@ import { getSessionUserId } from "@/lib/auth";
 import { formatNumber, timeAgo } from "@/lib/utils";
 import { GameArt } from "@/components/art";
 import { Stars } from "@/components/Stars";
-import { DifficultyMeter, EmptyState, PageHeader } from "@/components/ui";
+import { DifficultyMeter, EmptyState, Notice, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Trophy Guides", description: "Community trophy guides and platinum roadmaps." };
 
@@ -46,7 +46,7 @@ const card = {
   _count: { select: { tips: true } },
 } satisfies Prisma.GuideSelect;
 
-export default async function GuidesPage({ searchParams }: { searchParams: Promise<{ q?: string; sort?: string; page?: string }> }) {
+export default async function GuidesPage({ searchParams }: { searchParams: Promise<{ q?: string; sort?: string; page?: string; deleted?: string }> }) {
   const sp = await searchParams;
   const q = sp.q?.trim() ?? "";
   const sort = TABS.some(([k]) => k === sp.sort) ? sp.sort! : "new";
@@ -88,6 +88,11 @@ export default async function GuidesPage({ searchParams }: { searchParams: Promi
       <PageHeader kicker="Trophy guides" title="Roadmaps, missables & collectibles">
         Written by hunters who&apos;ve already got the platinum.
       </PageHeader>
+      {sp.deleted && (
+        <Notice tone="good" className="mb-6">
+          Deleted.
+        </Notice>
+      )}
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <form action="/guides" role="search" className="flex-1">
           <input name="q" defaultValue={q} placeholder="Search guides or games…" className="input max-w-md" aria-label="Search guides" />

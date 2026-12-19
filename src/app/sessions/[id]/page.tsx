@@ -11,13 +11,15 @@ import { getCurrentUser } from "@/lib/auth";
 import { flag } from "@/lib/countries";
 import { trophyHref } from "@/lib/trophy-slug";
 import { timeAgo } from "@/lib/utils";
-import { deleteSessionComment, toggleSession } from "@/actions/community";
+import { deleteSessionComment, endSessionNow, toggleSession } from "@/actions/community";
+import { COMMENTS_OPEN_AFTER_END_MS, durationLabel, sessionEnd, sessionState } from "@/lib/sessions";
 import { GameArt } from "@/components/art";
 import { ConfirmButton, SubmitButton } from "@/components/client";
 import { LocalTime, TimeZoneNote } from "@/components/LocalTime";
 import { TrophyIcon } from "@/components/TrophyIcon";
 import { Avatar, RarityBadge } from "@/components/ui";
 import { CommentForm } from "./CommentForm";
+import { CopyNames } from "./CopyNames";
 
 type Params = { id: string };
 
@@ -46,7 +48,12 @@ export default async function SessionPage({ params }: { params: Promise<Params> 
   const joined = session.members.some((m) => m.userId === viewer?.id);
   const full = session.members.length >= session.slots;
   const isHost = session.hostId === viewer?.id;
-  const past = session.startsAt.getTime() < Date.now();
+  const now = new Date();
+  const state = sessionState(session, now);
+  const ends = sessionEnd(session);
+  const minutes = Math.round((ends.getTime() - session.startsAt.getTime()) / 60_000);
+  const commentsOpen = now.getTime() < ends.getTime() + COMMENTS_OPEN_AFTER_END_MS;
+  const psnNames = session.members.map((m) => m.user.psn?.onlineId).filter((n): n is string => !!n);
   // Which target trophies the viewer already has.
   const earned = viewer
     ? new Set(
@@ -78,8 +85,15 @@ export default async function SessionPage({ params }: { params: Promise<Params> 
           <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{session.title}</h1>
           {session.description && <RichText text={session.description} className="mt-2" />}
           <p className="mt-3 text-sm">
-            <span className="font-semibold">{past ? "Started" : "Starts"} </span>
+            {state === "live" && <span className="chip mr-2 border-accent-text/50 font-semibold text-accent-text">Live now</span>}
+            {state === "ended" && <span className="chip mr-2">Ended</span>}
+            <span className="font-semibold">{state === "upcoming" ? "Starts" : "Started"} </span>
             <LocalTime date={session.startsAt} weekday className="font-semibold" />
+            <span className="text-muted">
+              {" "}
+              · {state === "ended" ? "ended" : "ends"} <LocalTime date={ends} timeOnly />
+              {minutes > 0 && ` (${durationLabel(minutes)})`}
+            </span>
             <span className="text-muted">
               {" "}
               · hosted by{" "}
@@ -95,8 +109,15 @@ export default async function SessionPage({ params }: { params: Promise<Params> 
           <span className={`chip ${full ? "border-bad/40 text-bad" : "border-good/40 text-good"}`}>
             {session.members.length}/{session.slots} {full ? "full" : "joined"}
           </span>
-          {viewer ? (
-            (joined || !full) && (
+          {state === "ended" ? null : viewer ? (
+            isHost && state === "live" ? (
+              <form action={endSessionNow}>
+                <input type="hidden" name="sessionId" value={session.id} />
+                <ConfirmButton message="End this session now? Nobody can join after that." className="btn-ghost">
+                  End session now
+                </ConfirmButton>
+              </form>
+            ) : (joined || !full) && (
               <form action={toggleSession}>
                 <input type="hidden" name="sessionId" value={session.id} />
                 {isHost ? (
@@ -111,6 +132,38 @@ export default async function SessionPage({ params }: { params: Promise<Params> 
           )}
         </div>
       </header>
+
+      {state === "live" && joined && (
+        <section className="card mb-8 border-accent/40 p-5 sm:p-6" aria-labelledby="live-now">
+          <h2 id="live-now" className="text-lg font-bold">It&apos;s time. Get everyone together</h2>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm">
+            <li>
+              {isHost ? "Start a party" : "Join the host's party"} on your PlayStation (Game Base, then Create party) and invite the players below
+              by their PSN names.
+            </li>
+            <li>Start {session.game.title} and invite the party from the game&apos;s own menu.</li>
+            <li>Got the trophies? Sync your profile so they show here. Plans change? Say so in the comments.</li>
+          </ol>
+          {psnNames.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {psnNames.map((n) => (
+                <span key={n} className="chip font-semibold">{n}</span>
+              ))}
+              <CopyNames names={psnNames} />
+            </div>
+          )}
+        </section>
+      )}
+      {state === "live" && !joined && (
+        <p className="card mb-8 p-4 text-sm">
+          This session is on right now. {full ? "It's full, but you can ask in the comments if a spot opens up." : "Join, then say hi in the comments so the host sends you a party invite."}
+        </p>
+      )}
+      {state === "ended" && (
+        <p className="card mb-8 p-4 text-sm text-muted">
+          This session has ended. {commentsOpen ? "Comments stay open for a day after it ends." : "Comments are closed."}
+        </p>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 space-y-10">
@@ -183,7 +236,7 @@ export default async function SessionPage({ params }: { params: Promise<Params> 
                 })}
               </ol>
             )}
-            {viewer ? (
+            {!commentsOpen ? null : viewer ? (
               <CommentForm sessionId={session.id} />
             ) : (
               <Link href={`/login?next=/sessions/${session.id}`} className="btn-ghost">Log in to comment</Link>
@@ -208,14 +261,14 @@ export default async function SessionPage({ params }: { params: Promise<Params> 
                       </Link>
                       <div className="text-xs text-muted">
                         {m.userId === session.hostId ? "Host" : `Joined ${timeAgo(m.joinedAt)}`}
-                        {m.user.psn ? ` · Level ${m.user.psn.trophyLevel}` : ""}
+                        {m.user.psn ? ` · Level ${m.user.psn.trophyLevel}` : " · No PSN account linked"}
                       </div>
                     </div>
                   </li>
                 );
               })}
             </ul>
-            {!full && <p className="mt-4 text-xs text-muted">{session.slots - session.members.length} spot{session.slots - session.members.length === 1 ? "" : "s"} left.</p>}
+            {!full && state !== "ended" && <p className="mt-4 text-xs text-muted">{session.slots - session.members.length} spot{session.slots - session.members.length === 1 ? "" : "s"} left.</p>}
           </section>
         </aside>
       </div>

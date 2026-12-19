@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
-import { FORUM_TABS, forumIndex, isAdmin } from "@/lib/forum";
+import { forumIndex, forumTabsFor, isAdmin } from "@/lib/forum";
 import { formatNumber, timeAgo } from "@/lib/utils";
 import { EmptyState, PageHeader, TabLinks } from "@/components/ui";
 import { ForumSearchBox } from "./ForumSearchBox";
@@ -19,7 +19,7 @@ export default async function ForumsPage() {
       </PageHeader>
 
       <div className="mb-6">
-        <TabLinks tabs={FORUM_TABS} active="forums" />
+        <TabLinks tabs={forumTabsFor(user)} active="forums" />
       </div>
 
       <ForumSearchBox />

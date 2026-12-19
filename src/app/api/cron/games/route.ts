@@ -5,6 +5,7 @@ import { bust } from "@/lib/cache";
 import { refreshGamePopularity, warmGamesList } from "@/lib/games-list";
 import { pruneUnusedLists } from "@/lib/prune-lists";
 import { markOnlineTrophiesOnce } from "@/lib/online-trophies";
+import { warmBoards } from "@/lib/leaderboard";
 
 /**
  * Fills in release dates, descriptions, genres, screenshots and trailers from
@@ -37,6 +38,7 @@ export async function GET(req: Request) {
       const online = await markOnlineTrophiesOnce().catch((err) => ({ error: String(err) }));
       bust("games", "series");
       await warmGamesList().catch((err) => console.error("[games] warm failed", err));
+      await warmBoards().catch((err) => console.error("[games] boards warm failed", err));
       console.log("[cron/games]", JSON.stringify({ igdb, series, pruned, online, popularityUpdated: popularity }).slice(0, 1000));
     } catch (err) {
       console.error("[cron/games] failed", err);

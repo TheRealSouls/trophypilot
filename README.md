@@ -109,8 +109,8 @@ half a second, and big libraries import at about 0.13 s per game (a 4,500-game l
 **Sync schedule and plans:** `src/lib/plans.ts` sets how often each plan syncs. Free accounts sync automatically every 7
 days and can press *Sync now* once an hour. Premium (`User.plan = "PREMIUM"`, not sold yet) syncs automatically every hour
 and can press *Sync now* every minute. `GET /api/cron/sync` with `Authorization: Bearer $CRON_SECRET` syncs up to
-`PSN_SYNC_PER_RUN` accounts (default 10) that are due, plus any part-way through an import. It answers straight away and
-syncs after the response, so call it every 10 minutes from any scheduler. Every sync uses the site's one PSN token, so
+`PSN_SYNC_PER_RUN` accounts (default 10) that are due, plus any part-way through an import. The server runs the same
+check by itself every 15 minutes (`src/lib/psn/auto-sync.ts`), so a scheduler for it is optional. Every sync uses the site's one PSN token, so
 very short automatic intervals for many accounts would need more tokens.
 
 ## Leaderboards
@@ -321,9 +321,9 @@ Render hosts the website, Neon holds the data. Both have free plans that don't n
    free plan puts the site to sleep after 15 minutes without visitors and waking it takes about 40 seconds; the ping stops
    that. It doesn't touch the database, so Neon still sleeps when nobody's around. One always-on free service fits inside
    Render's 750 free hours a month.
-7. **Keep data fresh (optional).** Add two more jobs every 10 minutes, each with the header
+7. **Keep data fresh (optional).** Add another job every 10 minutes, with the header
    `Authorization: Bearer <CRON_SECRET>` (copy it from Render, **Environment**):
-   `https://<your-site>/api/cron/sync` and `https://<your-site>/api/cron/players`. With IGDB keys set, add
+   `https://<your-site>/api/cron/players`. Members' weekly syncs run inside the server and need no job. With IGDB keys set, add
    `https://<your-site>/api/cron/games` every 30 minutes too.
 8. In Formspree, add the Render address to the form's allowed domains.
 

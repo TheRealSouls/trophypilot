@@ -24,7 +24,7 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
   const [posts, myClubs, suggestions] = await Promise.all([
     loadFeed({ scope, viewerId: viewer?.id ?? null }),
     viewer
-      ? prisma.club.findMany({ where: { members: { some: { userId: viewer.id } } }, orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } })
+      ? prisma.club.findMany({ where: { members: { some: { userId: viewer.id } } }, orderBy: { name: "asc" }, select: { id: true, name: true, slug: true, avatar: true } })
       : [],
     // People worth following: the most followed members the viewer doesn't follow yet.
     prisma.user.findMany({
@@ -78,8 +78,9 @@ export default async function CommunityPage({ searchParams }: { searchParams: Pr
               <ul className="space-y-1">
                 {myClubs.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/clubs/${c.slug}`} className="block rounded-md px-2 py-1.5 text-sm font-semibold hover:bg-surface-2">
-                      {c.name}
+                    <Link href={`/clubs/${c.slug}`} className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-semibold hover:bg-surface-2">
+                      <Avatar name={c.name} hue={c.name.length * 37} avatar={c.avatar} size={28} />
+                      <span className="min-w-0 truncate">{c.name}</span>
                     </Link>
                   </li>
                 ))}

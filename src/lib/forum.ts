@@ -15,8 +15,13 @@ export const staffTitle = (role: string | null | undefined) => (role ? (STAFF_BA
 export const FORUM_TABS = [
   { key: "forums", label: "Forums", href: "/forums" },
   { key: "rules", label: "Forum rules", href: "/forums/rules" },
+  { key: "badges", label: "Badges", href: "/forums/badges" },
   { key: "staff", label: "Forum staff", href: "/forums/staff" },
 ];
+
+/** Moderators and up also get the members list (it lives on the staff dashboard). */
+export const forumTabsFor = (viewer: { role: string } | null | undefined) =>
+  viewer && ["MODERATOR", "ADMIN", "OWNER"].includes(viewer.role) ? [...FORUM_TABS, { key: "members", label: "Members", href: "/staff?tab=members" }] : FORUM_TABS;
 
 /** Shown in place of a deleted account's name. */
 export const DELETED_USER = "deleted user";

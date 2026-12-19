@@ -8,6 +8,8 @@ import { parseRules } from "@/lib/forum-rules";
 import { DEFAULT_GUIDE_RULES } from "@/lib/guide-rules";
 import { getSetting, GUIDE_RULES_KEY } from "@/lib/site-settings";
 import { Notice, PageHeader } from "@/components/ui";
+import { DeleteButton } from "@/components/DeleteButton";
+import { deleteGuide } from "@/actions/guides";
 import { GuideEditor, type GuideDraft } from "../../new/GuideEditor";
 
 export const metadata: Metadata = { title: "Edit guide", robots: { index: false } };
@@ -43,10 +45,22 @@ export default async function EditGuidePage({ params }: { params: Promise<{ slug
   };
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader kicker={g.status === "DRAFT" ? "Draft" : "Edit guide"} title={g.title}>
-        <Link href={`/guides/${g.slug}`} className="link">
-          Back to the guide
-        </Link>
+      <PageHeader kicker={g.status === "DRAFT" ? "Draft" : "Edit guide"} title={g.title === "Untitled guide" ? "Untitled draft" : g.title}>
+        <span className="flex flex-wrap items-center gap-4">
+          <Link href={`/guides/${g.slug}`} className="link">
+            {g.status === "DRAFT" ? "Preview the draft" : "Back to the guide"}
+          </Link>
+          <DeleteButton
+            action={deleteGuide}
+            fields={{ guideId: g.id }}
+            confirm={g.status === "DRAFT" ? "Delete this draft? It can't be brought back." : `Delete "${g.title}"? Its steps and tips go with it, and it can't be brought back.`}
+            what={`"${g.title}"`}
+            moderating={g.authorId !== user.id}
+            className="text-sm font-semibold text-bad underline-offset-4 hover:underline"
+          >
+            {g.status === "DRAFT" ? "Delete draft" : "Delete guide"}
+          </DeleteButton>
+        </span>
       </PageHeader>
       {g.status === "REJECTED" && g.reviewNote && (
         <Notice tone="bad" className="mb-6">

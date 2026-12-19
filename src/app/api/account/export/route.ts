@@ -27,7 +27,7 @@ export async function GET() {
       tipVotes: { select: { tipId: true, value: true } },
       sentRequests: { select: { status: true, createdAt: true, addressee: { select: { username: true } } } },
       receivedRequests: { select: { status: true, createdAt: true, requester: { select: { username: true } } } },
-      hostedSessions: { select: { title: true, description: true, platform: true, startsAt: true } },
+      hostedSessions: { select: { title: true, description: true, platform: true, startsAt: true, endsAt: true } },
       sessionSlots: { select: { joinedAt: true, session: { select: { title: true } } } },
       syncJobs: { select: { status: true, gamesSynced: true, trophiesSynced: true, startedAt: true, finishedAt: true } },
       theme: true,

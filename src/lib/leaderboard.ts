@@ -604,3 +604,56 @@ async function workOutRanks(user: { id: string; country: string | null; psn: { a
     country: user.country && hereRank >= 0 ? { code: user.country, rank: hereRank + 1, of: here.length } : null,
   };
 }
+
+/**
+ * Where a member sits on an all-time board ranked by PSN totals (points or platinums), however deep: the
+ * board's page and the row to jump to. Counts the players ahead with the board's own order, so it costs two
+ * small counts instead of reading thousands of rows. Null when they aren't on that board.
+ */
+export async function deepBoardPosition(
+  userId: string,
+  opts: { metric: Metric; scope: Scope; country?: string },
+  perPage: number,
+): Promise<{ page: number; key: string } | null> {
+  if (opts.metric !== "points" && opts.metric !== "platinums") return null;
+  const acct = await prisma.psnAccount.findFirst({
+    where: { userId, verified: true, accountId: { not: null }, user: { showOnLeaderboards: true, profileVisibility: "PUBLIC" } },
+    select: { accountId: true },
+  });
+  if (!acct?.accountId) return null;
+  const me = await prisma.psnPlayer.findUnique({ where: { accountId: acct.accountId } });
+  if (!me || me.hidden || me.trophiesPrivate) return null;
+  const country = opts.scope === "country" ? opts.country : undefined;
+  if (opts.scope === "country" && me.country !== country) return null;
+  const excluded = (
+    await prisma.psnAccount.findMany({
+      where: { accountId: { not: null }, user: { OR: [{ showOnLeaderboards: false }, { profileVisibility: { not: "PUBLIC" } }] } },
+      select: { accountId: true },
+    })
+  ).map((e) => e.accountId!);
+  const [first, second] = opts.metric === "points" ? (["points", "platinum"] as const) : (["platinum", "points"] as const);
+  const ahead = await prisma.psnPlayer.count({
+    where: {
+      hidden: false,
+      trophiesPrivate: false,
+      accountId: { notIn: excluded },
+      ...(country ? { country } : {}),
+      OR: [{ [first]: { gt: me[first] } }, { [first]: me[first], [second]: { gt: me[second] } }],
+    },
+  });
+  return { page: Math.floor(ahead / perPage) + 1, key: userId };
+}
+
+/**
+ * Works out the boards people open most (the default all-time points board, platinums and this week) so they're
+ * in the cache before anyone asks; a board worked out from cold took several seconds on the server. The games
+ * cron runs this every 30 minutes; the boards themselves stay fresh for 5 to 30 minutes.
+ */
+export async function warmBoards() {
+  const boards: Opts[] = [
+    { metric: "points", period: "all", scope: "global" },
+    { metric: "platinums", period: "all", scope: "global" },
+    { metric: "points", period: "weekly", scope: "global" },
+  ];
+  for (const b of boards) await getLeaderboardPage({ ...b, viewerId: null }, 1, 50);
+}

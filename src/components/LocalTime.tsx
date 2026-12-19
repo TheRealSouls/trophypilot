@@ -19,14 +19,29 @@ const fmt = (d: Date, seconds: boolean, timeZone?: string) =>
  * time once it loads. `seconds` shows the exact second a trophy popped,
  * which is what people look at to spot impossible unlock times.
  */
-export function LocalTime({ date, seconds = false, weekday = false, className }: { date: Date | string; seconds?: boolean; weekday?: boolean; className?: string }) {
+export function LocalTime({
+  date,
+  seconds = false,
+  weekday = false,
+  timeOnly = false,
+  className,
+}: {
+  date: Date | string;
+  seconds?: boolean;
+  weekday?: boolean;
+  /** Just the hour and minute ("21:30"), for times on the same day as one shown nearby. */
+  timeOnly?: boolean;
+  className?: string;
+}) {
   const d = new Date(date);
-  const [text, setText] = useState(() => fmt(d, seconds, "UTC"));
+  const clock = (x: Date, timeZone?: string) => x.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", ...(timeZone ? { timeZone, timeZoneName: "short" } : {}) });
+  const [text, setText] = useState(() => (timeOnly ? clock(d, "UTC") : fmt(d, seconds, "UTC")));
   const iso = d.toISOString();
   useEffect(() => {
+    if (timeOnly) return setText(clock(new Date(iso)));
     const local = fmt(new Date(iso), seconds);
     setText(weekday ? `${new Date(iso).toLocaleDateString("en-GB", { weekday: "short" })} ${local}` : local);
-  }, [iso, seconds, weekday]);
+  }, [iso, seconds, weekday, timeOnly]);
   return (
     <time dateTime={iso} className={className} suppressHydrationWarning>
       {text}

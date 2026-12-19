@@ -28,16 +28,18 @@ export function SubmitButton({
   pendingText,
   className = "btn-primary",
   pending: pendingOverride,
+  disabled = false,
 }: {
   children: ReactNode;
   pendingText?: string;
   className?: string;
   pending?: boolean;
+  disabled?: boolean;
 }) {
   const status = useFormStatus();
   const pending = pendingOverride ?? status.pending;
   return (
-    <button type="submit" disabled={pending} aria-busy={pending} className={className}>
+    <button type="submit" disabled={pending || disabled} aria-busy={pending} className={className}>
       {pending && <span className="skeleton h-2 w-2 bg-current" aria-hidden />}
       {pending && pendingText ? pendingText : children}
     </button>

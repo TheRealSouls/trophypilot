@@ -1,3 +1,4 @@
+import { openSessionWhere } from "@/lib/sessions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRightIcon, BookIcon, ChevronDownIcon, PinIcon, StarIcon } from "@/components/icons";
@@ -82,7 +83,7 @@ export default async function GamePage({
       : [],
     cached(`game:${slug}:players`, () => recentPlayers(game.id, 8), { ttlMs: 2 * 60_000 }),
     prisma.session.findMany({
-      where: { gameId: game.id, startsAt: { gte: new Date() } },
+      where: { gameId: game.id, ...openSessionWhere() },
       orderBy: { startsAt: "asc" },
       take: 3,
       include: { _count: { select: { members: true } } },
@@ -594,7 +595,7 @@ export default async function GamePage({
           )}
 
           <section className="card p-5">
-            <h2 className="mb-3 font-bold">Upcoming sessions</h2>
+            <h2 className="mb-3 font-bold">Sessions</h2>
             <ul className="space-y-2 text-sm">
               {sessions.map((s) => (
                 <li key={s.id}>
@@ -608,7 +609,7 @@ export default async function GamePage({
               ))}
               {sessions.length === 0 && <li className="text-muted">None scheduled.</li>}
             </ul>
-            <Link href={`/sessions?new=${game.id}`} className="btn-ghost mt-4 w-full">Host a session</Link>
+            <Link href={`/sessions/new?game=${game.id}`} className="btn-ghost mt-4 w-full">Host a session</Link>
           </section>
 
           <section className="card p-5">

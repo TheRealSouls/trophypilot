@@ -10,6 +10,8 @@ import { logStaff } from "@/lib/staff";
 import { bust } from "@/lib/cache";
 import { queuePlayers } from "@/lib/psn/import-queue";
 import { deleteUploadsOf } from "@/lib/uploads";
+import { BADGES_KEY, BADGES_TAG, checkBadges } from "@/lib/badges";
+import { getBadges } from "@/lib/badge-list";
 import { FORUM_RULES_KEY, getSetting, GUIDE_RULES_KEY, HOME_BACKGROUND_KEY, setSetting } from "@/lib/site-settings";
 import { DEFAULT_FORUM_RULES, parseRules } from "@/lib/forum-rules";
 import { DEFAULT_GUIDE_RULES } from "@/lib/guide-rules";
@@ -102,7 +104,7 @@ export async function deleteMemberAccount(_: FormState, fd: FormData): Promise<F
   redirect("/staff?tab=members");
 }
 
-/** Any staff member edits the forum rules. Each save is logged with which rules changed. */
+/** The owner edits the forum rules. Each save is logged with which rules changed. */
 export async function saveForumRules(_: FormState, fd: FormData): Promise<FormState> {
   return saveRules(fd, FORUM_RULES_KEY, DEFAULT_FORUM_RULES, "rules.edit", ["/forums/rules"], "Forum rules saved.");
 }
@@ -191,7 +193,7 @@ function rulesChange(before: string, after: string) {
 
 async function saveRules(fd: FormData, key: string, fallback: string, action: string, paths: string[], ok: string): Promise<FormState> {
   const me = await requireUser("/staff");
-  if (!isStaff(me)) return { error: "Only staff can change the rules." };
+  if (!isOwner(me)) return { error: "Only the owner can change the rules." };
   const value = String(fd.get("rules") ?? "").trim();
   if (value.length < 20) return { error: "The rules need a little more than that." };
   if (value.length > 20_000) return { error: "Keep the rules under 20,000 characters." };
@@ -250,4 +252,33 @@ export async function setListVoid(_: FormState, fd: FormData): Promise<FormState
   bust("boards");
   revalidatePath(`/u/${ug.user.username}`, "layout");
   return { ok: restore ? "Restored: the list counts again." : "Voided: it no longer counts on the leaderboards." };
+}
+
+/** The owner edits the community badges: names, descriptions and what each is earned for. Logged like the rules. */
+export async function saveBadges(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireUser("/forums/badges");
+  if (!isOwner(me)) return { error: "Only the owner can change the badges." };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(fd.get("badges") ?? ""));
+  } catch {
+    return { error: "That list couldn't be read." };
+  }
+  const checked = checkBadges(raw);
+  if ("error" in checked) return { error: checked.error };
+  const before = new Map((await getBadges()).map((b) => [b.name, b]));
+  const after = new Map(checked.badges.map((b) => [b.name, b]));
+  const added = [...after.keys()].filter((n) => !before.has(n));
+  const removed = [...before.keys()].filter((n) => !after.has(n));
+  const changed = [...after.entries()].filter(([n, b]) => before.has(n) && JSON.stringify(before.get(n)) !== JSON.stringify(b)).map(([n]) => n);
+  const order = JSON.stringify([...before.keys()]) !== JSON.stringify([...after.keys()]);
+  if (!added.length && !removed.length && !changed.length && !order) return { ok: "Nothing changed." };
+  await setSetting(BADGES_KEY, JSON.stringify(checked.badges), me.id);
+  const detail = [added.length && `added ${added.join(", ")}`, removed.length && `removed ${removed.join(", ")}`, changed.length && `changed ${changed.join(", ")}`]
+    .filter(Boolean)
+    .join("; ");
+  await logStaff(me.id, "badges.edit", null, detail || "reordered");
+  bust(BADGES_TAG);
+  revalidatePath("/forums/badges");
+  return { ok: "Badges saved. Members' profiles show the new list straight away." };
 }

@@ -12,11 +12,11 @@ import { getSessionUserId } from "@/lib/auth";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { GameArt } from "@/components/art";
 import { TrophyIcon } from "@/components/TrophyIcon";
-import { RevealButton, Spoiler, SpoilerSwap, StepCheck, SubmitButton } from "@/components/client";
+import { RevealButton, Spoiler, SpoilerSwap, StepCheck } from "@/components/client";
 import { HeartIcon } from "@/components/icons";
 import { ShareMenu } from "@/components/ShareMenu";
 import { GuideRating } from "@/components/GuideRating";
-import { toggleGuideFavourite } from "@/actions/community";
+import { FavouriteButton } from "./FavouriteButton";
 import { deleteGuide } from "@/actions/guides";
 import { Tips } from "@/components/Tips";
 import { YouTube } from "@/components/YouTube";
@@ -149,13 +149,7 @@ export default async function GuidePage({ params }: { params: Promise<Params> })
               Trophy list
             </Link>
             {viewerId ? (
-              <form action={toggleGuideFavourite}>
-                <input type="hidden" name="guideId" value={guide.id} />
-                <SubmitButton className={favourite ? "btn-primary" : "btn-ghost"}>
-                  <HeartIcon size={16} filled={!!favourite} />
-                  {favourite ? "Saved to favourites" : "Add to favourites"}
-                </SubmitButton>
-              </form>
+              <FavouriteButton guideId={guide.id} saved={!!favourite} />
             ) : (
               <Link href={`/login?next=/guides/${guide.slug}`} className="btn-ghost">
                 <HeartIcon size={16} />

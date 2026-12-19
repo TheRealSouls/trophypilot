@@ -488,7 +488,8 @@ body {
   .nav-progress[data-active] { animation: none; transform: scaleX(0.6); }
 }
 
-/* Home panels side by side: a shorter list spreads its rows over the panel's full height instead of leaving a gap below. */
+/* Home panels side by side: a shorter list spreads its rows over the panel's height instead of leaving a gap below.
+   Each row grows only a little, so one or two rows stay at the top instead of floating in the middle of the panel. */
 .fill-rows {
   display: flex;
   flex: 1 1 auto;
@@ -496,6 +497,7 @@ body {
 }
 .fill-rows > li {
   flex: 1 1 auto;
+  max-height: 5.25rem;
 }
 /* A soft red glow behind an earned trophy's medal; the medal keeps its own colour on top. */
 .medal-glow::before {
@@ -548,4 +550,41 @@ dialog:modal {
   margin: auto;
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
+}
+
+/* Sessions page globe (src/components/Globe.tsx). Meridians are circles squeezed by the sine of their
+   longitude; player dots slide across the front and fade on the back. */
+.globe { --globe-turn: 30s; overflow: visible; }
+.globe-sea { fill: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface)); }
+.globe-line { fill: none; stroke: color-mix(in srgb, var(--color-accent) 38%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.globe-rim { fill: none; stroke: color-mix(in srgb, var(--color-accent) 60%, transparent); stroke-width: 1.5; }
+.globe-meridian {
+  transform-box: fill-box; transform-origin: center; transform: scaleX(var(--s));
+  animation: globe-meridian var(--globe-turn) linear infinite;
+}
+.globe-player {
+  fill: var(--color-accent); transform-box: view-box;
+  transform: translateX(calc(var(--a) * var(--x) * 1px)); opacity: var(--o);
+  animation: globe-player calc(var(--globe-turn) * 2) linear infinite;
+}
+@keyframes globe-meridian {
+  0% { transform: scaleX(0); } 8.333% { transform: scaleX(.259); } 16.667% { transform: scaleX(.5); }
+  25% { transform: scaleX(.707); } 33.333% { transform: scaleX(.866); } 41.667% { transform: scaleX(.966); }
+  50% { transform: scaleX(1); } 58.333% { transform: scaleX(.966); } 66.667% { transform: scaleX(.866); }
+  75% { transform: scaleX(.707); } 83.333% { transform: scaleX(.5); } 91.667% { transform: scaleX(.259); }
+  100% { transform: scaleX(0); }
+}
+@keyframes globe-player {
+  0% { transform: translateX(0); opacity: 1; }
+  8.333% { transform: translateX(calc(var(--a) * .5px)); opacity: 1; }
+  16.667% { transform: translateX(calc(var(--a) * .866px)); opacity: .8; }
+  25% { transform: translateX(calc(var(--a) * 1px)); opacity: 0; }
+  50% { transform: translateX(0); opacity: 0; }
+  75% { transform: translateX(calc(var(--a) * -1px)); opacity: 0; }
+  83.333% { transform: translateX(calc(var(--a) * -.866px)); opacity: .8; }
+  91.667% { transform: translateX(calc(var(--a) * -.5px)); opacity: 1; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .globe-meridian, .globe-player { animation: none; }
 }

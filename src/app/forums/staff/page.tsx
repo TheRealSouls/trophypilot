@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db";
 import { getSessionUserId } from "@/lib/auth";
 import { reputations } from "@/lib/community";
 import { flag } from "@/lib/countries";
-import { FORUM_TABS } from "@/lib/forum";
+import { forumTabsFor } from "@/lib/forum";
+import { getCurrentUser } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 import { Avatar, EmptyState, PageHeader, TabLinks } from "@/components/ui";
 
@@ -27,7 +28,7 @@ export default async function ForumStaffPage() {
         The people who keep the forums tidy. Message one of them if a post breaks the rules or you need a hand.
       </PageHeader>
       <div className="mb-6">
-        <TabLinks tabs={FORUM_TABS} active="staff" />
+        <TabLinks tabs={forumTabsFor(await getCurrentUser())} active="staff" />
       </div>
       {staff.length === 0 ? (
         <EmptyState title="No staff listed yet" />
