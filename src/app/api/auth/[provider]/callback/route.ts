@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { createSession, getCurrentUser, startPendingSignIn } from "@/lib/auth";
 import { isDemoAccount } from "@/lib/demo";
 import { rateLimit } from "@/lib/rate-limit";
+import { emailConfirmed } from "@/lib/email";
 import { dbProvider, finishOAuth, isProvider, providerEnabled, startOAuthSignup } from "@/lib/oauth";
 
 export const dynamic = "force-dynamic";
@@ -45,13 +46,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
   let userId = linked?.userId ?? null;
   if (!userId) {
     if (!profile.email) return fail("no-email");
-    const existing = await prisma.user.findUnique({ where: { email: profile.email }, select: { id: true, email: true, emailVerifiedAt: true } });
+    const existing = await prisma.user.findUnique({ where: { email: profile.email }, select: { id: true, email: true, emailVerifiedAt: true, createdAt: true } });
     if (existing) {
-      // Only join up with an account whose owner has confirmed this address, so nobody can take over an
-      // account by signing up with someone else's email first.
-      if (!existing.emailVerifiedAt || isDemoAccount(existing)) return fail("exists");
+      // Only join up with an account whose owner has confirmed this address (or joined before confirmation
+      // existed), so a sign-up made with someone else's email can't be joined to theirs.
+      if (!emailConfirmed(existing) || isDemoAccount(existing)) return fail("exists");
       if (await prisma.oAuthAccount.findUnique({ where: { userId_provider: { userId: existing.id, provider: p } }, select: { id: true } })) return fail("exists");
-      await prisma.oAuthAccount.create({ data: { userId: existing.id, provider: p, providerId: profile.providerId, label: profile.label } });
+      await prisma.$transaction([
+        prisma.oAuthAccount.create({ data: { userId: existing.id, provider: p, providerId: profile.providerId, label: profile.label } }),
+        // Google or Discord has just confirmed the address too.
+        ...(existing.emailVerifiedAt ? [] : [prisma.user.update({ where: { id: existing.id }, data: { emailVerifiedAt: new Date() } })]),
+      ]);
       userId = existing.id;
     } else {
       await startOAuthSignup(profile);

@@ -30,7 +30,8 @@ export default function AccessibilityPage() {
           <li>Form errors and confirmations are announced, and every field has a label.</li>
           <li>Hidden trophies stay covered until you choose to reveal them, and revealing one moves focus to its name.</li>
           <li>Animations are switched off if your device asks for reduced motion, and pages still work zoomed to 200% or on a small screen.</li>
-          <li>Tap targets are at least 24 by 24 pixels.</li>
+          <li>Tap targets are at least 24 by 24 pixels. On phones, each tab in the bottom bar has a text label as well as its icon.</li>
+          <li>The Google and Discord sign-in buttons are ordinary links with their names written out, so they work like any other link.</li>
         </ul>
 
         <h2>Known limits</h2>
@@ -40,12 +41,21 @@ export default function AccessibilityPage() {
             captions or descriptions to those. Where an image carries meaning, the text next to it says the same thing.
           </li>
           <li>Guides, tips and forum posts are written by members, so their quality and structure vary.</li>
+          <li>
+            The contact form uses Google reCAPTCHA to stop spam, which some assistive technology finds hard. If it gets in your way,
+            email <a href="mailto:contact@trophypilot.com">contact@trophypilot.com</a> instead.
+          </li>
+          <li>
+            When members add a picture, we ask them to describe it for people who can&apos;t see it, but the description is
+            optional, so some pictures won&apos;t have one.
+          </li>
         </ul>
 
         <h2>Tell us about a problem</h2>
         <p>
           If something on {SITE.name} is hard or impossible for you to use, please{" "}
-          <Link href="/contact?topic=accessibility">let us know through the contact form</Link>. Tell us the page and what happened, and we&apos;ll fix it or
+          <Link href="/contact?topic=accessibility">let us know through the contact form</Link> or email{" "}
+          <a href="mailto:contact@trophypilot.com">contact@trophypilot.com</a>. Tell us the page and what happened, and we&apos;ll fix it or
           find another way to get you what you need.
         </p>
       </article>

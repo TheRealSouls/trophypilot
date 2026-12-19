@@ -30,6 +30,13 @@ export async function sendEmail({ to, subject, text, html }: { to: string; subje
 
 type Member = { id: string; email: string; username: string; emailVerifiedAt: Date | null; createdAt: Date; suspendedUntil?: Date | null };
 
+/**
+ * Whether the member has shown they own their address: they clicked the link, or they joined before
+ * confirmation existed (those accounts count as confirmed everywhere on the site).
+ */
+export const emailConfirmed = (user: { emailVerifiedAt: Date | null; createdAt: Date }) =>
+  !!user.emailVerifiedAt || user.createdAt < VERIFICATION_START;
+
 export const needsVerification = (user: Member) =>
   emailEnabled() && !user.emailVerifiedAt && user.createdAt >= VERIFICATION_START && !isDemoAccount(user);
 

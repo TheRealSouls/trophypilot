@@ -54,15 +54,22 @@ export default function PrivacyPage() {
             reported text. Only staff see them, and the person reported isn&apos;t told who reported them. When you report a
             private message, staff see that message (and only that one).
           </li>
-          <li>Profile extras you choose to add: streaming links, a banner, a profile picture and card theme (picked from built-in art or your games; we don't take uploads), your Trophy Vault and a &quot;playing now&quot; status.</li>
+          <li>Profile extras you choose to add: streaming links, a banner, a profile picture and card theme (picked from built-in art or your games, not uploaded), your Trophy Vault and a &quot;playing now&quot; status.</li>
+          <li>
+            Pictures you upload to forum posts, updates, guides or messages. Your browser shrinks them before sending, and we store
+            them with Supabase. Anyone who has a picture&apos;s link can open it, including pictures in private messages, so
+            don&apos;t upload anything you wouldn&apos;t want passed on. They&apos;re deleted with your account.
+          </li>
+          <li>The games you add to your wishlist and your two-step sign-in settings (a secret for your authenticator app and scrambled backup codes).</li>
           <li>
             Anything you send through the <Link href="/contact">contact form</Link>: your email, the message and your name, username
             or PSN Online ID if you include them. To limit messages to one a day, we keep a scrambled (hashed) form of your IP
             address, and your account if you&apos;re signed in, for up to two days. We can&apos;t get your IP address back from it.
           </li>
           <li>
-            Two essential cookies that keep you signed in, and your theme and account name saved in your browser so pages
-            show them straight away. We don&apos;t use advertising or analytics cookies.
+            Essential cookies only: two that keep you signed in, and short-lived ones (10 to 30 minutes) that carry you
+            through two-step sign-in or signing in with Google or Discord. Your theme and account name are saved in your
+            browser so pages show them straight away. We don&apos;t use advertising or analytics cookies.
           </li>
           <li>
             On the contact page only, Google reCAPTCHA checks that a person is sending the message. Google collects information such
@@ -98,7 +105,10 @@ export default function PrivacyPage() {
         <ul>
           <li>To run your account and show your profile, trophies and rankings (performing our contract with you).</li>
           <li>To keep the site secure and stop abuse, such as rate limiting (our legitimate interest).</li>
-          <li>To email you about your account, for example a security issue or a change to these policies (legitimate interest).</li>
+          <li>
+            To email you about your account: the link that confirms your email address, and messages about a security issue or a
+            change to these policies (legitimate interest). We don&apos;t send marketing emails.
+          </li>
         </ul>
         <p>We don&apos;t sell your data, and we don&apos;t use it for advertising.</p>
 
@@ -109,9 +119,12 @@ export default function PrivacyPage() {
           public. Private messages are seen only by the people in the conversation. Your email address is never shown to other users.
         </p>
         <p>
-          We use a small number of service providers to run the site, such as our hosting and database provider, Formspree,
-          which receives contact form messages and forwards them to us by email, and Google reCAPTCHA, which filters spam on
-          the contact form. They process data only on our instructions. We read trophy data from Sony&apos;s PlayStation Network and game details from IGDB. Game pages
+          We use a small number of service providers to run the site: Render hosts it; Supabase holds the database and uploaded
+          pictures; Resend sends our emails; Cloudflare runs our domain and forwards email sent to us; Formspree receives
+          contact form messages and forwards them to us by email; and Google reCAPTCHA filters spam on the contact form. If you
+          choose to sign in with Google or Discord, that company tells us who you are as described above. They process data only
+          on our instructions, apart from Google and Discord, which handle your accounts with them under their own privacy
+          policies. We read trophy data from Sony&apos;s PlayStation Network and game details from IGDB. Game pages
           load screenshots from IGDB&apos;s image server and trailers from YouTube (in privacy-enhanced mode), which see your IP address
           when your browser fetches them. If a provider is outside the European Economic Area, we rely on a European Commission
           adequacy decision or standard contractual clauses.
@@ -139,7 +152,7 @@ export default function PrivacyPage() {
           You can access, correct, export or delete your data. Most of this is self-service: edit your profile in{" "}
           <Link href="/settings">Settings</Link>, download everything with &quot;Download my data&quot;, or delete your account there.
           You can also object to processing or ask us to restrict it. Use the <Link href="/contact?topic=privacy">contact form</Link>{" "}
-          and we&apos;ll reply within one month.
+          or email <a href="mailto:contact@trophypilot.com">contact@trophypilot.com</a>, and we&apos;ll reply within one month.
         </p>
         <p>
           If you&apos;re unhappy with how we handle your data, you can complain to the Data Protection Commission in{" "}
@@ -152,7 +165,9 @@ export default function PrivacyPage() {
 
         <h2>Security</h2>
         <p>
-          Passwords are hashed with bcrypt, sessions are signed and sent over HTTPS only. Access to production data is limited.
+          Passwords are hashed with bcrypt, sessions are signed and sent over HTTPS only, and you can turn on two-step sign-in
+          with an authenticator app in Settings. When you sign in with Google or Discord we never see your password for those
+          accounts. Access to production data is limited.
           No system is perfectly secure. If we have a breach that puts your data at risk, we&apos;ll report it to the Data Protection
           Commission within 72 hours and tell you if it&apos;s likely to affect you seriously, as the GDPR requires.
         </p>

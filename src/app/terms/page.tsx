@@ -27,7 +27,11 @@ export default function TermsPage() {
         <h2>2. Your account</h2>
         <ul>
           <li>You must be at least 13 years old, or older if the law where you live requires it.</li>
-          <li>Give us a real email address and keep your password to yourself. You&apos;re responsible for what happens under your account.</li>
+          <li>
+            Give us a real email address and keep your password to yourself. If you sign in with Google or Discord, keep that
+            account secure too, because we rely on it to know it&apos;s you. You&apos;re responsible for what happens under your
+            account.
+          </li>
           <li>One person per account. Don&apos;t create accounts to get around a suspension or to game the leaderboards.</li>
           <li>You can delete your account at any time from Settings.</li>
         </ul>
@@ -62,8 +66,12 @@ export default function TermsPage() {
           <li>copies someone else&apos;s guide, video or writing without permission;</li>
           <li>shares cheats, save edits or exploits that would get other players&apos; accounts banned, presented as legitimate;</li>
           <li>advertises paid boosting, account sharing or selling accounts;</li>
-          <li>contains another person&apos;s private information.</li>
+          <li>contains another person&apos;s private information;</li>
+          <li>is a picture you don&apos;t have the right to share.</li>
         </ul>
+        <p>
+          Pictures you upload can be opened by anyone who has their link, even when you post them in a private message.
+        </p>
         <p>We can remove content or suspend accounts that break these rules. We&apos;ll tell you why when we reasonably can.</p>
 
         <h2>6. Fair use of the service</h2>
@@ -106,7 +114,8 @@ export default function TermsPage() {
 
         <h2>12. Contact</h2>
         <p>
-          Questions about these terms: use the <Link href="/contact">contact form</Link>. How we handle your data is
+          Questions about these terms: use the <Link href="/contact">contact form</Link> or email{" "}
+          <a href="mailto:contact@trophypilot.com">contact@trophypilot.com</a>. How we handle your data is
           covered in the <Link href="/privacy">privacy policy</Link>.
         </p>
       </article>
