@@ -28,8 +28,6 @@ export type PlayerSnapshot = {
   earned: { platinum: number; gold: number; silver: number; bronze: number };
 };
 
-/** At most one stored snapshot per player per hour keeps the table small. */
-const SNAPSHOT_EVERY_MS = 60 * 60_000;
 
 /** Stores the latest public summary of a PSN player for the leaderboards. */
 export async function recordPlayer(p: PlayerSnapshot) {
@@ -57,9 +55,10 @@ export async function recordPlayer(p: PlayerSnapshot) {
     const last = await prisma.psnPlayerSnapshot.findFirst({
       where: { accountId: p.accountId },
       orderBy: { takenAt: "desc" },
-      select: { takenAt: true, points: true },
+      select: { points: true },
     });
-    if (!last || Date.now() - last.takenAt.getTime() > SNAPSHOT_EVERY_MS || last.points !== points) {
+    // Only when points moved: the boards read the last snapshot before a date, so a repeat adds nothing (see thin-snapshots.ts).
+    if (!last || last.points !== points) {
       const { platinum, gold, silver, bronze } = p.earned;
       await prisma.psnPlayerSnapshot.create({
         data: { accountId: p.accountId, points, platinum, trophies: platinum + gold + silver + bronze },

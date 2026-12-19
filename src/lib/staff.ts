@@ -28,6 +28,8 @@ export const ACTION_NAMES: Record<string, string> = {
   "rules.edit": "Edited the forum rules",
   "rules.guides": "Edited the guide rules",
   "home.background": "Changed the home page picture",
+  "season.set": "Changed the seasonal theme",
+  "badges.edit": "Edited the badges",
   "online.approve": "Approved an online flag",
   "online.reject": "Rejected an online flag",
   "online.set": "Set a trophy's online status",

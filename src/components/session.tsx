@@ -29,6 +29,7 @@ export type Me = {
 
 const STORE = "tp:me";
 const THEME = "tp:theme";
+const SEASON = "tp:season";
 const MARKER = "tp_signed_in";
 /** Refetch at most this often while browsing (sign in and out always refetch). */
 const FRESH_MS = 30_000;
@@ -69,8 +70,22 @@ export async function saveTheme(theme: string, save: () => Promise<unknown>) {
   }
 }
 
+/** The seasonal theme staff switched on (src/lib/seasons.ts), on this page and remembered for the next. */
+function applySeason(season: unknown) {
+  const s = typeof season === "string" && /^[a-z-]{1,20}$/.test(season) ? season : "";
+  const root = document.documentElement;
+  if (s) root.dataset.season = s;
+  else delete root.dataset.season;
+  try {
+    if (s) localStorage.setItem(SEASON, s);
+    else localStorage.removeItem(SEASON);
+  } catch {
+    // Storage blocked: it still shows on this page.
+  }
+}
+
 /** Runs before the page paints (see layout.tsx). Kept tiny and dependency free. */
-export const THEME_BOOT = `try{if(localStorage.getItem("${THEME}")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`;
+export const THEME_BOOT = `try{var d=document.documentElement,s=localStorage.getItem("${SEASON}");if(localStorage.getItem("${THEME}")==="dark")d.dataset.theme="dark";if(s)d.dataset.season=s}catch(e){}`;
 
 /**
  * The signed-in member, fetched from /api/me after the page loads. The last
@@ -101,10 +116,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const res = await fetch("/api/me", { cache: "no-store" });
       if (!res.ok) return;
-      const { user } = (await res.json()) as { user: Me | null };
+      const { user, season } = (await res.json()) as { user: Me | null; season?: string | null };
       last.current = { at: Date.now(), marker: m };
       setMe(user);
       if (!savingTheme) applyTheme(user?.theme ?? "light");
+      applySeason(season);
       try {
         localStorage.setItem(STORE, JSON.stringify({ marker: m, me: user }));
       } catch {

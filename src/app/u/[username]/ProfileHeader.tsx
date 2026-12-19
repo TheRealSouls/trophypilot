@@ -41,7 +41,7 @@ export async function ProfileHeader({
   const level = psnLevel?.trophyLevel ?? stats?.level ?? 1;
   const progress = psnLevel?.levelProgress ?? stats?.progress ?? 0;
 
-  const [incoming, followers, following, iFollow, rep, viewer, iBlocked, publishedGuides] = await Promise.all([
+  const [incoming, followers, following, iFollow, rep, viewer, iBlocked, publishedGuides, clubs] = await Promise.all([
     relation === "INCOMING"
       ? prisma.friendship.findFirst({ where: { requesterId: owner.id, addresseeId: viewerId!, status: "PENDING" } })
       : null,
@@ -56,6 +56,13 @@ export async function ProfileHeader({
       ? prisma.block.findUnique({ where: { blockerId_blockedId: { blockerId: viewerId, blockedId: owner.id } } })
       : null,
     prisma.guide.count({ where: { authorId: owner.id, status: "PUBLISHED" } }),
+    // Clubs they belong to, shown with each club's emblem (oldest membership first).
+    prisma.clubMember.findMany({
+      where: { userId: owner.id },
+      orderBy: { joinedAt: "asc" },
+      take: 12,
+      select: { club: { select: { slug: true, name: true, avatar: true } } },
+    }),
   ]);
   // World and country rank by trophy points, for members who appear on the leaderboards.
   const ranks = owner.showOnLeaderboards ? await viewerRanks({ id: owner.id, country: owner.country, psn: owner.psn ? { accountId: owner.psn.accountId } : null }) : null;
@@ -195,6 +202,17 @@ export async function ProfileHeader({
               </a>
             ))}
           </div>
+          {clubs.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-[11px] uppercase tracking-wider text-muted">Clubs</span>
+              {clubs.map(({ club: c }) => (
+                <Link key={c.slug} href={`/clubs/${c.slug}`} className="chip gap-1.5 pl-1 hover:text-text">
+                  <Avatar name={c.name} hue={c.name.length * 37} avatar={c.avatar} size={20} />
+                  {c.name}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           {isOwner && (
@@ -279,7 +297,7 @@ export async function ProfileHeader({
             <div className="flex items-center gap-3">
               <span className="text-[11px] uppercase tracking-wider text-muted">Level</span>
               <span className="text-2xl font-bold tabular-nums">{level}</span>
-              <LevelMeter level={level} progress={progress} detail={`${formatNumber(stats.points)} pts`} className="w-40" />
+              <LevelMeter level={level} progress={progress} points={stats.points} detail={`${formatNumber(stats.points)} pts`} className="w-40" />
             </div>
             <TrophyCounts {...stats} size={18} className="flex-wrap" />
             {ranks && (

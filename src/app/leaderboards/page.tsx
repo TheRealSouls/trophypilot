@@ -300,7 +300,10 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
                   <Link href={r.href} className="mt-2 w-full truncate text-sm font-bold hover:underline hover:underline-offset-4 sm:mt-3 sm:text-base">
                     {r.name} <span className="text-sm">{flag(r.country)}</span>
                   </Link>
-                  <div className="text-xs text-muted">Level {r.level}</div>
+                  <div className="text-xs text-muted">
+                    Level {r.level}
+                    {r.extLevel && r.extLevel > r.level && <> · TrophyPilot {formatNumber(r.extLevel)}</>}
+                  </div>
                   <div className="mt-1 text-base font-bold tabular-nums sm:text-xl">{valueOf(r)}</div>
                   <div className="text-xs text-muted">{METRICS[metric]}</div>
                 </li>
@@ -342,7 +345,14 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
                         )}
                       </Link>
                     </td>
-                    <Td wide>{r.level}</Td>
+                    <Td wide>
+                      {r.level}
+                      {r.extLevel && r.extLevel > r.level && (
+                        <span className="block text-[11px] font-semibold text-plat" title="TrophyPilot level: PSN stops at 999, TrophyPilot counts on at 3,600 points a level">
+                          {formatNumber(r.extLevel)}
+                        </span>
+                      )}
+                    </Td>
                     <Td active={metric === "points"}>{formatNumber(r.points)}</Td>
                     <Td active={metric === "platinums"} wide={metric !== "platinums"}>
                       <span className="inline-flex items-center gap-1">

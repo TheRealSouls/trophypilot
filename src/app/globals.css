@@ -588,3 +588,41 @@ dialog:modal {
 @media (prefers-reduced-motion: reduce) {
   .globe-meridian, .globe-player { animation: none; }
 }
+
+/* Seasonal themes staff switch on in the dashboard (src/lib/seasons.ts): an emblem on the logo
+   (SeasonMarks.tsx) and a strip of colour under the header. Decoration only. */
+.season-mark {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+html[data-season="christmas"] .season-mark-christmas,
+html[data-season="halloween"] .season-mark-halloween,
+html[data-season="easter"] .season-mark-easter,
+html[data-season="eid"] .season-mark-eid,
+html[data-season="st-patricks"] .season-mark-st-patricks {
+  display: block;
+}
+html[data-season] .site-header::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 3px;
+  background: var(--season-strip, transparent);
+}
+html[data-season="christmas"] {
+  --season-strip: repeating-linear-gradient(90deg, #c8102e 0 18px, #1e7b3c 18px 36px);
+}
+html[data-season="halloween"] {
+  --season-strip: repeating-linear-gradient(90deg, #f28c28 0 18px, #4b2a6b 18px 36px);
+}
+html[data-season="easter"] {
+  --season-strip: repeating-linear-gradient(90deg, #f9a8d4 0 16px, #fde68a 16px 32px, #93c5fd 32px 48px, #86efac 48px 64px);
+}
+html[data-season="eid"] {
+  --season-strip: repeating-linear-gradient(90deg, #d4a72c 0 18px, #0f7a5a 18px 36px);
+}
+html[data-season="st-patricks"] {
+  --season-strip: repeating-linear-gradient(90deg, #169b62 0 18px, #7cc96f 18px 36px, #ff883e 36px 54px);
+}

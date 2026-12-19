@@ -1,3 +1,4 @@
+import { pointsFor } from "@/lib/trophies";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -204,7 +205,7 @@ function Header({ profile: p }: { profile: PsnPublicProfile }) {
               <span className="text-[11px] uppercase tracking-wider text-muted">Trophy level</span>
               <span className="text-2xl font-bold tabular-nums">{p.trophyLevel}</span>
             </div>
-            <LevelMeter level={p.trophyLevel} progress={p.levelProgress} className="mt-1.5" />
+            <LevelMeter level={p.trophyLevel} progress={p.levelProgress} points={pointsFor(p.earned)} className="mt-1.5" />
           </div>
         ) : (
           <span className="chip">Trophies private</span>

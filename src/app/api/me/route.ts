@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { hasStaffRole, isAdmin } from "@/lib/roles";
 import { unreadConversations } from "@/lib/community";
 import { unreadNotifications } from "@/lib/notifications";
+import { getSeason } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,9 @@ export const dynamic = "force-dynamic";
  * this small request fills in the account parts afterwards.
  */
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ user: null }, { headers: { "Cache-Control": "private, no-store" } });
+  // The seasonal theme rides along, so pages stay cacheable and it costs no extra request (src/lib/seasons.ts).
+  const [user, season] = await Promise.all([getCurrentUser(), getSeason().catch(() => null)]);
+  if (!user) return NextResponse.json({ user: null, season }, { headers: { "Cache-Control": "private, no-store" } });
   // Staff who still need to switch on two-step sign-in see the menu too, so they find out how.
   const admin = hasStaffRole(user);
   const [pending, unread, reports, notifications] = await Promise.all([
@@ -48,6 +50,7 @@ export async function GET() {
         notifications,
         theme: user.theme === "dark" ? "dark" : "light",
       },
+      season,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

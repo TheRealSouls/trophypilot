@@ -4,14 +4,18 @@ import { NavLinks } from "./NavLinks";
 import { SearchIcon } from "./icons";
 import { NavAccount } from "./session";
 import { NavSearch } from "./NavSearch";
+import { SeasonMarks } from "./SeasonMarks";
 
 /** Static: the account end comes from /api/me (NavAccount), so pages can be cached. */
 export function Nav() {
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
+    <header className="site-header sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${SITE.name} home`}>
-          <Logo size={34} />
+          <span className="relative flex">
+            <Logo size={34} />
+            <SeasonMarks />
+          </span>
           {/* The smallest phones (iPhone SE, 375px) show just the tile, so the signed-in buttons fit beside it. */}
           <span className="hidden text-lg font-extrabold tracking-tight min-[400px]:inline sm:text-xl">{SITE.name}</span>
         </Link>

@@ -4,6 +4,7 @@ import { backfillSeries, enrichPending, igdbEnabled } from "@/lib/igdb";
 import { bust } from "@/lib/cache";
 import { refreshGamePopularity, warmGamesList } from "@/lib/games-list";
 import { pruneUnusedLists } from "@/lib/prune-lists";
+import { thinSnapshots } from "@/lib/thin-snapshots";
 import { markOnlineTrophiesOnce } from "@/lib/online-trophies";
 import { warmBoards } from "@/lib/leaderboard";
 
@@ -34,12 +35,14 @@ export async function GET(req: Request) {
       const series = igdbEnabled() ? await backfillSeries().catch((err) => ({ error: String(err) })) : null;
       // Trophy lists nobody on the site uses, a batch per run (see src/lib/prune-lists.ts).
       const pruned = await pruneUnusedLists().catch((err) => ({ error: String(err) }));
+      // Points history: one per day for 40 days, one per week before that (see src/lib/thin-snapshots.ts).
+      const snapshots = await thinSnapshots().catch((err) => ({ error: String(err) }));
       // Online trophies in lists stored before they were detected (the first run only).
       const online = await markOnlineTrophiesOnce().catch((err) => ({ error: String(err) }));
       bust("games", "series");
       await warmGamesList().catch((err) => console.error("[games] warm failed", err));
       await warmBoards().catch((err) => console.error("[games] boards warm failed", err));
-      console.log("[cron/games]", JSON.stringify({ igdb, series, pruned, online, popularityUpdated: popularity }).slice(0, 1000));
+      console.log("[cron/games]", JSON.stringify({ igdb, series, pruned, snapshots, online, popularityUpdated: popularity }).slice(0, 1000));
     } catch (err) {
       console.error("[cron/games] failed", err);
     }

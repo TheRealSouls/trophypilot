@@ -56,6 +56,24 @@ export function levelFromPoints(points: number): { level: number; progress: numb
   return { level: MAX_TROPHY_LEVEL, progress: 100 };
 }
 
+/** Trophy points PSN needs for level 999. */
+export const LEVEL_999_POINTS = 1_631_340;
+/** PSN's last band, which TrophyPilot carries on past 999. */
+export const POINTS_PER_LEVEL_PAST_999 = 3_600;
+
+/**
+ * TrophyPilot's level for players at PSN's 999 cap: L = 999 + floor((P - 1,631,340) / 3,600),
+ * with progress to the next. Null below level 999. PSN's own level stays the main one shown.
+ */
+export function extendedLevel(level: number, points: number): { level: number; progress: number } | null {
+  if (level < MAX_TROPHY_LEVEL || !(points >= LEVEL_999_POINTS)) return null;
+  const past = points - LEVEL_999_POINTS;
+  return {
+    level: MAX_TROPHY_LEVEL + Math.floor(past / POINTS_PER_LEVEL_PAST_999),
+    progress: Math.floor(((past % POINTS_PER_LEVEL_PAST_999) / POINTS_PER_LEVEL_PAST_999) * 100),
+  };
+}
+
 export function pointsFor(counts: { platinum: number; gold: number; silver: number; bronze: number }) {
   return (
     counts.platinum * TROPHY_POINTS.PLATINUM +

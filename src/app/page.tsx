@@ -11,7 +11,8 @@ import { GameArt } from "@/components/art";
 import { GameCard } from "@/components/GameCard";
 import { TrophyIcon } from "@/components/TrophyIcon";
 import { HeroBackground, HeroCovers } from "@/components/HeroCovers";
-import { getSetting, HOME_BACKGROUND_KEY } from "@/lib/site-settings";
+import { getSeason, getSetting, HOME_BACKGROUND_KEY } from "@/lib/site-settings";
+import { SEASONS } from "@/lib/seasons";
 import { SpoilerName } from "@/components/client";
 import { Avatar, MoreLink, Panel, RarityBadge } from "@/components/ui";
 import {
@@ -48,6 +49,7 @@ const publicActivity = { showActivity: true, profileVisibility: "PUBLIC" } as co
 const rowLink = "block truncate text-sm font-semibold leading-6 hover:underline hover:underline-offset-4";
 
 export default async function Home() {
+  const seasonP = getSeason().catch(() => null);
   const [totals, recentPlats, rareUnlocks, weekly, guides, trending, needGuides, newLists, dlcs, sessions, covers, heroImage, weeklyPlats, topCompletion, topRare, threads] = await Promise.all([
     siteTotals(),
     latestPlatinums(8),
@@ -78,6 +80,7 @@ export default async function Home() {
     prisma.forumThread.findMany({ orderBy: { lastPostAt: "desc" }, take: 8, select: { id: true, title: true, postCount: true, lastPostAt: true, game: { select: { title: true } } } }),
   ]);
   const listFamilies = await familiesFor(newLists.map((g) => g.titleKey));
+  const season = await seasonP;
   const { games: gameCount, trophies: trophyCount, platinums: platCount } = totals;
 
   const trendingGames = await prisma.game.findMany({
@@ -109,7 +112,8 @@ export default async function Home() {
         {heroImage ? <HeroBackground url={heroImage} /> : <HeroCovers covers={covers} />}
         <div className="relative lg:self-center">
           <p className="mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-accent-text">
-            For PlayStation trophy hunters
+            {/* A greeting while a seasonal theme is on (staff dashboard, Home page tab). */}
+            {season ? SEASONS[season].greeting : "For PlayStation trophy hunters"}
             <span className="h-px w-10 bg-accent" aria-hidden />
           </p>
           <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-4xl xl:text-[2.75rem]">

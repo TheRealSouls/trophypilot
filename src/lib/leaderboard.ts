@@ -3,7 +3,7 @@ import { prisma } from "./db";
 import { cached } from "./cache";
 import { getFriendIds } from "./social";
 import { startOfMonthUTC, startOfWeekUTC } from "./utils";
-import { levelFromPoints, ULTRA_RARE_MAX } from "./trophies";
+import { extendedLevel, levelFromPoints, ULTRA_RARE_MAX } from "./trophies";
 import { ultraRaresByMember } from "./stats";
 
 export const METRICS = {
@@ -28,6 +28,8 @@ export type Period = keyof typeof PERIODS;
 export type Scope = keyof typeof SCOPES;
 
 export type LeaderboardRow = {
+  /** TrophyPilot's level past PSN's 999 cap, when the board knows the player's total points. */
+  extLevel?: number;
   rank: number;
   /** Stable React key: the user id for members, the PSN account id otherwise. */
   key: string;
@@ -271,6 +273,7 @@ async function psnTotalsBoard(opts: Opts, members: MemberRaw[], limit: number, o
       avatarUrl: p.avatarUrl,
       avatar: m?.avatar ?? null,
       level: p.trophyLevel,
+      extLevel: extendedLevel(p.trophyLevel, raw.totalPoints ?? (allTime ? raw.points : 0))?.level,
       points: p.points,
       platinums: p.platinum,
       golds: p.gold ?? stats?.golds ?? 0,
@@ -351,6 +354,8 @@ const voidedTotals = () =>
   );
 
 type PlayerTotals = {
+  /** All-time points, on boards whose points are gains (weekly, monthly). */
+  totalPoints?: number;
   accountId: string;
   onlineId: string;
   avatarUrl: string | null;
@@ -388,7 +393,7 @@ async function playerGains(opts: Opts, country: string | null, excluded: string[
 
   const rows = await prisma.$queryRaw<PlayerTotals[]>`
     SELECT * FROM (
-      SELECT p."accountId", p."onlineId", p."avatarUrl", p."country", p."trophyLevel",
+      SELECT p."accountId", p."onlineId", p."avatarUrl", p."country", p."trophyLevel", p."points" AS "totalPoints",
         CAST(p."points" - ${baseline("points")} AS INTEGER) AS points,
         CAST(p."platinum" - ${baseline("platinum")} AS INTEGER) AS platinum,
         CAST((p."platinum" + p."gold" + p."silver" + p."bronze") - ${baseline("trophies")} AS INTEGER) AS trophies

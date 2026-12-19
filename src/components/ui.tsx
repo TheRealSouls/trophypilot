@@ -3,8 +3,8 @@ import { PresetAvatar } from "./avatars";
 import { CubeLoader } from "./CubeLoader";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MAX_TROPHY_LEVEL, rarityOf } from "@/lib/trophies";
-import { artHue, secureUrl } from "@/lib/utils";
+import { extendedLevel, MAX_TROPHY_LEVEL, rarityOf } from "@/lib/trophies";
+import { artHue, formatNumber, secureUrl } from "@/lib/utils";
 
 /**
  * A member's picture. `avatar` is their choice in Settings (User.avatar):
@@ -77,14 +77,45 @@ export function ProgressBar({
   );
 }
 
-/** Trophy level with progress to the next one. Level 999 is the cap, so it shows a full bar instead. */
-export function LevelMeter({ level, progress, detail, className }: { level: number; progress: number; detail?: ReactNode; className?: string }) {
+/**
+ * Trophy level with progress to the next one. PSN stops at 999; with the player's total points, the
+ * bar carries on towards TrophyPilot's extended level (extendedLevel in src/lib/trophies.ts).
+ */
+export function LevelMeter({
+  level,
+  progress,
+  points,
+  detail,
+  className,
+}: {
+  level: number;
+  progress: number;
+  points?: number;
+  detail?: ReactNode;
+  className?: string;
+}) {
   const maxed = level >= MAX_TROPHY_LEVEL;
+  const ext = maxed && points != null ? extendedLevel(level, points) : null;
+  const next = ext ? ext.level + 1 : 0;
   return (
     <div className={className}>
-      <ProgressBar value={maxed ? 100 : progress} tone={maxed ? "plat" : "accent"} label={maxed ? "Trophy level (max)" : `Progress to trophy level ${level + 1}`} />
+      <ProgressBar
+        value={ext ? ext.progress : maxed ? 100 : progress}
+        tone={maxed ? "plat" : "accent"}
+        label={ext ? `Progress to TrophyPilot level ${formatNumber(next)}` : maxed ? "Trophy level (max)" : `Progress to trophy level ${level + 1}`}
+      />
       <div className="mt-1 text-[11px] text-muted">
-        {maxed ? "Max level" : `${progress}% to level ${level + 1}`}
+        {ext && ext.level > MAX_TROPHY_LEVEL ? (
+          <span title="PSN stops at level 999. Past it, TrophyPilot counts on at 3,600 points a level.">
+            TrophyPilot level <strong className="font-semibold text-plat">{formatNumber(ext.level)}</strong> · {ext.progress}% to {formatNumber(next)}
+          </span>
+        ) : ext ? (
+          `Max PSN level · ${ext.progress}% to TrophyPilot level ${formatNumber(next)}`
+        ) : maxed ? (
+          "Max level"
+        ) : (
+          `${progress}% to level ${level + 1}`
+        )}
         {detail && <> · {detail}</>}
       </div>
     </div>

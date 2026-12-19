@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { deleteMemberAccount, queuePsnPlayers, saveHomeBackground, suspendMember, warnMember } from "@/actions/staff";
+import { deleteMemberAccount, queuePsnPlayers, saveHomeBackground, saveSeason, suspendMember, warnMember } from "@/actions/staff";
+import { SEASONS, type Season } from "@/lib/seasons";
 import { uploadPicture } from "@/lib/shrink-image";
 import { SubmitButton } from "@/components/client";
 import { FormMessage } from "@/components/ui";
@@ -181,6 +182,35 @@ export function ImportPlayersForm() {
           Queue players
         </SubmitButton>
       </div>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+/** Switches a seasonal theme on or off for everyone (src/lib/seasons.ts). */
+export function SeasonForm({ season }: { season: Season | null }) {
+  const [state, action] = useActionState(saveSeason, null);
+  const options: [string, string, string][] = [
+    ["", "Off", "The usual look."],
+    ...Object.entries(SEASONS).map(([k, v]) => [k, v.label, `Home page greeting: "${v.greeting}"`] as [string, string, string]),
+  ];
+  return (
+    <form action={action} className="space-y-4">
+      <fieldset>
+        <legend className="label">Theme</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {options.map(([k, label, hint]) => (
+            <label key={k || "off"} className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-[:checked]:border-accent has-[:checked]:bg-accent/5">
+              <input type="radio" name="season" value={k} defaultChecked={(season ?? "") === k} className="mt-1 accent-[var(--color-accent)]" />
+              <span>
+                <span className="block text-sm font-semibold">{label}</span>
+                <span className="block text-xs text-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <SubmitButton>Save</SubmitButton>
       <FormMessage state={state} />
     </form>
   );

@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { canSetRole, hasStaffRole, isAdmin, isOwner, needsTwoStep, MODERATOR_MAX_SUSPEND_DAYS, outranks, STAFF_BADGES, type Role } from "@/lib/roles";
 import { ACTION_NAMES } from "@/lib/staff";
 import { DEFAULT_FORUM_RULES } from "@/lib/forum-rules";
-import { FORUM_RULES_KEY, getSetting } from "@/lib/site-settings";
+import { FORUM_RULES_KEY, getSeason, getSetting } from "@/lib/site-settings";
 import { formatDate, formatNumber, timeAgo } from "@/lib/utils";
 import { trophyHref } from "@/lib/trophy-slug";
 import { reviewOnlineFlag, setRole, unsuspendMember } from "@/actions/staff";
@@ -15,7 +15,7 @@ import { SubmitButton } from "@/components/client";
 import { LocalTime } from "@/components/LocalTime";
 import { StaffBadge } from "@/components/StaffBadge";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
-import { DeleteAccountForm, HomeBackgroundForm, ImportPlayersForm, SuspendForm, WarnForm } from "./forms";
+import { DeleteAccountForm, HomeBackgroundForm, ImportPlayersForm, SeasonForm, SuspendForm, WarnForm } from "./forms";
 import { RulesEditor } from "./RulesEditor";
 import { Pager } from "@/components/Pager";
 import { parseRules } from "@/lib/forum-rules";
@@ -45,7 +45,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     ["members", "Members"],
     // The forum and guide rules are the owner's to write.
     ...(isOwner(me) ? ([["rules", "Rules"]] as [Tab, string][]) : []),
-    ...(isAdmin(me) ? ([["staff", "Staff"], ["home", "Home page"], ["players", "PSN players"]] as [Tab, string][]) : []),
+    ...(isAdmin(me) ? ([["staff", "Staff"], ["home", "Home and seasons"], ["players", "PSN players"]] as [Tab, string][]) : []),
     ["log", "Audit log"],
   ];
   const tab = (tabs.find(([k]) => k === sp.tab)?.[0] ?? "overview") as Tab;
@@ -77,7 +77,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       {tab === "staff" && isAdmin(me) && <StaffList me={me} />}
       {tab === "requests" && <GuideRequests />}
       {tab === "rules" && isOwner(me) && <Rules />}
-      {tab === "home" && isAdmin(me) && <HomeBackgroundForm url={await getSetting(HOME_BACKGROUND_KEY)} />}
+      {tab === "home" && isAdmin(me) && <HomeAndSeasons />}
       {tab === "players" && isAdmin(me) && <ImportPlayers />}
       {tab === "log" && <AuditLog who={sp.who ?? ""} what={sp.what ?? ""} page={Number(sp.page) || 1} />}
     </div>
@@ -582,6 +582,26 @@ async function AuditLog({ who, what, page }: { who: string; what: string; page: 
         <p className="text-sm text-muted">No staff actions match.</p>
       )}
       <Pager page={page} pages={pages} href={href} />
+    </div>
+  );
+}
+
+async function HomeAndSeasons() {
+  const [season, url] = await Promise.all([getSeason(), getSetting(HOME_BACKGROUND_KEY)]);
+  return (
+    <div className="space-y-6">
+      <section className="card space-y-3 p-5">
+        <h2 className="font-bold">Seasonal theme</h2>
+        <p className="text-sm text-muted">
+          For Christmas, Halloween and other occasions. It adds a small emblem to the logo, a strip of colour under the header
+          and a greeting on the home page, for everyone until you switch it off.
+        </p>
+        <SeasonForm season={season} />
+      </section>
+      <section className="card space-y-3 p-5">
+        <h2 className="font-bold">Home page picture</h2>
+        <HomeBackgroundForm url={url} />
+      </section>
     </div>
   );
 }

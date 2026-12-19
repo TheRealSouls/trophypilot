@@ -15,6 +15,7 @@ import { getBadges } from "@/lib/badge-list";
 import { FORUM_RULES_KEY, getSetting, GUIDE_RULES_KEY, HOME_BACKGROUND_KEY, setSetting } from "@/lib/site-settings";
 import { DEFAULT_FORUM_RULES, parseRules } from "@/lib/forum-rules";
 import { DEFAULT_GUIDE_RULES } from "@/lib/guide-rules";
+import { parseSeason, SEASON_KEY, SEASON_TAG, SEASONS } from "@/lib/seasons";
 import type { FormState } from "./auth";
 
 /**
@@ -170,6 +171,20 @@ export async function saveHomeBackground(_: FormState, fd: FormData): Promise<Fo
   revalidatePath("/");
   revalidatePath("/staff");
   return { ok: url ? "Saved. The home page shows it within a minute." : "Removed. The home page shows the game covers again." };
+}
+
+/** Admins and the owner switch a seasonal theme on or off for everyone (src/lib/seasons.ts). */
+export async function saveSeason(_: FormState, fd: FormData): Promise<FormState> {
+  const me = await requireUser("/staff");
+  if (!isAdmin(me)) return { error: "Only admins can change the seasonal theme." };
+  const season = parseSeason(fd.get("season"));
+  if (season) await setSetting(SEASON_KEY, season, me.id);
+  else await prisma.siteSetting.deleteMany({ where: { key: SEASON_KEY } });
+  await logStaff(me.id, "season.set", null, season ? SEASONS[season].label : "off");
+  bust(SEASON_TAG);
+  revalidatePath("/");
+  revalidatePath("/staff");
+  return { ok: season ? `${SEASONS[season].label} is on. Visitors see it on their next page.` : "Seasonal theme switched off." };
 }
 
 /** Any staff member edits the rules shown beside the guide editor, logged the same way. */
