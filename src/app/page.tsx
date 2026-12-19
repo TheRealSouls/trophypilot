@@ -81,7 +81,7 @@ export default async function Home() {
   ]);
   const listFamilies = await familiesFor(newLists.map((g) => g.titleKey));
   const season = await seasonP;
-  const { games: gameCount, trophies: trophyCount, platinums: platCount } = totals;
+  const { games: gameCount, lists: listCount, trophies: trophyCount, platinums: platCount } = totals;
 
   const trendingGames = await prisma.game.findMany({
     where: { id: { in: trending } },
@@ -111,11 +111,13 @@ export default async function Home() {
       <section className="relative -mt-8 grid gap-8 pb-6 pt-8 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         {heroImage ? <HeroBackground url={heroImage} /> : <HeroCovers covers={covers} />}
         <div className="relative lg:self-center">
-          <p className="mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-accent-text">
-            {/* A greeting while a seasonal theme is on (staff dashboard, Home page tab). */}
-            {season ? SEASONS[season].greeting : "For PlayStation trophy hunters"}
-            <span className="h-px w-10 bg-accent" aria-hidden />
-          </p>
+          {/* Only while a seasonal theme is on (staff dashboard, Home and seasons tab): its greeting. */}
+          {season && (
+            <p className="mb-3 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.16em] text-accent-text">
+              {SEASONS[season].greeting}
+              <span className="h-px w-10 bg-accent" aria-hidden />
+            </p>
+          )}
           <h1 className="max-w-2xl text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-4xl xl:text-[2.75rem]">
             Your trophies, your platinums,
             <br />
@@ -134,7 +136,8 @@ export default async function Home() {
           </div>
           <p className="mt-5 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
             <span>
-              <strong className="font-semibold text-text">{formatNumber(gameCount)}</strong> games tracked
+              <strong className="font-semibold text-text">{formatNumber(gameCount)}</strong> games tracked (
+              <strong className="font-semibold text-text">{formatNumber(listCount)}</strong> trophy lists with stacks)
             </span>
             <span aria-hidden>·</span>
             <span>

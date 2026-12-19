@@ -5,7 +5,7 @@ import { toggleFollow } from "@/actions/social";
 import { setTrusted } from "@/actions/community";
 import { toggleBlock } from "@/actions/blocks";
 import { prisma } from "@/lib/db";
-import { reputationOf } from "@/lib/community";
+import { reputationOf, whyCantMessage } from "@/lib/community";
 import { COUNTRIES, flag } from "@/lib/countries";
 import { staffTitle } from "@/lib/forum";
 import { GuideCreatorBadge, StaffBadge } from "@/components/StaffBadge";
@@ -41,7 +41,7 @@ export async function ProfileHeader({
   const level = psnLevel?.trophyLevel ?? stats?.level ?? 1;
   const progress = psnLevel?.levelProgress ?? stats?.progress ?? 0;
 
-  const [incoming, followers, following, iFollow, rep, viewer, iBlocked, publishedGuides, clubs] = await Promise.all([
+  const [incoming, followers, following, iFollow, rep, viewer, iBlocked, publishedGuides, clubs, cantMessage] = await Promise.all([
     relation === "INCOMING"
       ? prisma.friendship.findFirst({ where: { requesterId: owner.id, addresseeId: viewerId!, status: "PENDING" } })
       : null,
@@ -63,6 +63,8 @@ export async function ProfileHeader({
       take: 12,
       select: { club: { select: { slug: true, name: true, avatar: true } } },
     }),
+    // Their "Who can message you" setting (friends and people they follow, or nobody) decides the Message button.
+    viewerId && relation !== "SELF" ? whyCantMessage(viewerId, owner) : "self",
   ]);
   // World and country rank by trophy points, for members who appear on the leaderboards.
   const ranks = owner.showOnLeaderboards ? await viewerRanks({ id: owner.id, country: owner.country, psn: owner.psn ? { accountId: owner.psn.accountId } : null }) : null;
@@ -252,7 +254,7 @@ export async function ProfileHeader({
               </ConfirmButton>
             </form>
           )}
-          {relation !== "SELF" && viewerId && owner.allowMessages !== "NOBODY" && (
+          {relation !== "SELF" && viewerId && !cantMessage && (
             <Link href={`/messages?to=${owner.username}`} className="btn-ghost">Message</Link>
           )}
           {relation !== "SELF" && (

@@ -6,6 +6,9 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { refreshEstimates } from "@/lib/estimates";
 import { isStaff } from "@/lib/forum";
+import { isOwner } from "@/lib/roles";
+import { familyKey, SHOVELWARE_KEY, SHOVELWARE_TAG, shovelwareFamilies } from "@/lib/shovelware";
+import { setSetting } from "@/lib/site-settings";
 import { logStaff } from "@/lib/staff";
 import { verifyFirst } from "@/lib/email";
 import { hateSpeechError } from "@/lib/moderation";
@@ -111,6 +114,25 @@ export async function setUnobtainable(_: FormState, fd: FormData): Promise<FormS
   await logStaff(user.id, "game.obtainable", { type: "GAME", id: gameId }, unobtainable ? `${unobtainable}: ${reason}` : "obtainable");
   await refreshGamePage(gameId);
   return { ok: "Saved." };
+}
+
+/**
+ * The owner marks a game as shovelware, or takes the mark off, for the leaderboards that leave
+ * those games out. The mark covers every list of the game (src/lib/shovelware.ts).
+ */
+export async function toggleShovelware(fd: FormData) {
+  const user = await requireUser();
+  if (!isOwner(user)) return;
+  const game = await prisma.game.findUnique({ where: { id: String(fd.get("gameId") ?? "") }, select: { id: true, title: true, titleKey: true } });
+  if (!game) return;
+  const key = familyKey(game);
+  const families = await shovelwareFamilies();
+  const on = fd.get("on") === "1";
+  const next = on ? [...new Set([...families, key])] : families.filter((k) => k !== key);
+  await setSetting(SHOVELWARE_KEY, JSON.stringify(next), user.id);
+  await logStaff(user.id, on ? "game.shovelware" : "game.not-shovelware", { type: "GAME", id: game.id }, game.title);
+  bust(SHOVELWARE_TAG, "boards");
+  await refreshGamePage(game.id);
 }
 
 /**

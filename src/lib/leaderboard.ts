@@ -5,6 +5,7 @@ import { getFriendIds } from "./social";
 import { startOfMonthUTC, startOfWeekUTC } from "./utils";
 import { extendedLevel, levelFromPoints, ULTRA_RARE_MAX } from "./trophies";
 import { ultraRaresByMember } from "./stats";
+import { shovelwareTakes } from "./shovelware";
 
 export const METRICS = {
   points: "Trophy points",
@@ -66,7 +67,14 @@ type Opts = {
   country?: string | null;
   viewerId?: string | null;
   limit?: number;
+  /** Leave out the games the owner marked as shovelware (all-time points and platinums only, see cleanApplies). */
+  clean?: boolean;
 };
+
+/** The shovelware-free boards: all-time points and platinums, global or by country. */
+export function cleanApplies(opts: Pick<Opts, "metric" | "period" | "scope">) {
+  return opts.period === "all" && (opts.metric === "points" || opts.metric === "platinums") && !isPersonalScope(opts.scope);
+}
 
 /** Minimum games before someone ranks on the completion board (stops 1-game 100%ers topping it). */
 export const COMPLETION_MIN_GAMES = 5;
@@ -112,9 +120,10 @@ export function usesPsnTotals(opts: Pick<Opts, "metric" | "period" | "scope">) {
 export async function getLeaderboard(opts: Opts): Promise<LeaderboardRow[]> {
   if (isPersonalScope(opts.scope)) return buildLeaderboard(opts);
   const country = opts.scope === "country" ? (opts.country ?? "") : "";
-  const key = `board:${opts.metric}:${opts.period}:${opts.scope}:${country}:${opts.limit ?? 100}`;
+  const clean = !!opts.clean && cleanApplies(opts);
+  const key = `board:${opts.metric}:${opts.period}:${opts.scope}:${country}:${opts.limit ?? 100}${clean ? ":clean" : ""}`;
   const ttlMs = opts.period === "all" ? 30 * 60_000 : 5 * 60_000;
-  return cached(key, () => buildLeaderboard({ ...opts, viewerId: null }), { ttlMs, maxStaleMs: 6 * 60 * 60_000, tags: ["boards"] });
+  return cached(key, () => buildLeaderboard({ ...opts, clean, viewerId: null }), { ttlMs, maxStaleMs: 6 * 60 * 60_000, tags: ["boards"] });
 }
 
 /** Pages of a board worked out from its cached top (the first CACHED_PAGES); deeper all-time pages read just their own rows. */
@@ -126,7 +135,7 @@ export const CACHED_PAGES = 20;
  * ranked by their place in the table, so page 200 costs no more than page 2.
  */
 export async function getLeaderboardPage(opts: Opts, page: number, perPage: number): Promise<{ rows: LeaderboardRow[]; more: boolean }> {
-  const deep = page > CACHED_PAGES && opts.period === "all" && !isPersonalScope(opts.scope) && usesPsnTotals(opts);
+  const deep = page > CACHED_PAGES && opts.period === "all" && !isPersonalScope(opts.scope) && usesPsnTotals(opts) && !opts.clean;
   if (!deep) {
     // Page 1 alone, then pages 2 to CACHED_PAGES all from one cached top: one entry per page number
     // (up to 1,000 rows each) filled the server's memory.
@@ -205,8 +214,16 @@ async function psnTotalsBoard(opts: Opts, members: MemberRaw[], limit: number, o
     rare: [{ ultraRare: { sort: "desc", nulls: "last" } }, { points: "desc" }],
     completion: [{ avgCompletion: { sort: "desc", nulls: "last" } }, { gamesPlayed: "desc" }],
   }[opts.metric] as Prisma.PsnPlayerOrderByWithRelationInput[];
+  const where: Prisma.PsnPlayerWhereInput = {
+    hidden: false,
+    trophiesPrivate: false,
+    accountId: { notIn: excludedIds },
+    ...(country ? { country } : {}),
+  };
   const players: PlayerTotals[] =
-    opts.period === "all"
+    opts.clean && cleanApplies(opts)
+      ? await cleanPlayers(where, orderBy, opts.metric as "points" | "platinums", limit)
+      : opts.period === "all"
       ? (
           await prisma.psnPlayer.findMany({
             where: {
@@ -373,6 +390,41 @@ type PlayerTotals = {
   avgCompletion?: number | null;
   gamesPlayed?: number | null;
 };
+
+/**
+ * All-time totals with shovelware taken off (src/lib/shovelware.ts), best first. Taking it off only
+ * lowers totals, so players are read in their usual order until nobody further down could still
+ * pass the last one on the board.
+ */
+async function cleanPlayers(
+  where: Prisma.PsnPlayerWhereInput,
+  orderBy: Prisma.PsnPlayerOrderByWithRelationInput[],
+  metric: "points" | "platinums",
+  limit: number,
+): Promise<PlayerTotals[]> {
+  const takes = await shovelwareTakes();
+  const main = (p: { points: number; platinum: number }) => (metric === "points" ? p.points : p.platinum);
+  for (let take = limit + 200; ; take *= 2) {
+    const raw = await prisma.psnPlayer.findMany({ where, orderBy, take });
+    const adjusted = raw.map((p) => {
+      const t = takes.get(p.accountId);
+      return {
+        ...p,
+        totalPoints: p.points,
+        points: p.points - (t?.points ?? 0),
+        platinum: p.platinum - (t?.platinums ?? 0),
+        trophies: p.platinum + p.gold + p.silver + p.bronze,
+      };
+    });
+    adjusted.sort((a, b) =>
+      metric === "points" ? b.points - a.points || b.platinum - a.platinum : b.platinum - a.platinum || b.points - a.points,
+    );
+    const last = adjusted[limit - 1];
+    const lowestRead = raw[raw.length - 1];
+    // Everyone left has at most lowestRead's total, so they can't pass the last one shown.
+    if (raw.length < take || !last || !lowestRead || main(last) >= main(lowestRead) || take >= 50_000) return adjusted.slice(0, limit);
+  }
+}
 
 /**
  * Points, platinums and trophies each tracked player gained since the start of

@@ -10,6 +10,9 @@ import { flag } from "@/lib/countries";
 import { after } from "next/server";
 import { recentPlayers } from "@/lib/activity";
 import { isStaff } from "@/lib/forum";
+import { isOwner } from "@/lib/roles";
+import { familyKey, shovelwareFamilies } from "@/lib/shovelware";
+import { toggleShovelware } from "@/actions/games";
 import { siblingLists } from "@/lib/games";
 import { probeSiblings } from "@/lib/psn/siblings";
 import { enrichGame, igdbEnabled } from "@/lib/igdb";
@@ -126,6 +129,8 @@ export default async function GamePage({
     : false;
   const unob = game.unobtainable === "PLATINUM" || game.unobtainable === "COMPLETION" ? UNOBTAINABLE[game.unobtainable] : null;
   const staff = isStaff(viewer);
+  // Only the owner marks shovelware, so only they need to know.
+  const shovelware = isOwner(viewer) && (await shovelwareFamilies()).includes(familyKey(game));
   // The Series tab shows once the game is in a series; staff always see it, to link games.
   const tabs: [Tab, string][] = [
     ["trophies", "Trophies"],
@@ -639,6 +644,19 @@ export default async function GamePage({
               <div className="mt-5 border-t border-line pt-4">
                 <StaffHoursForm gameId={game.id} hours={game.staffHours} />
               </div>
+              {isOwner(viewer) && (
+                <form action={toggleShovelware} className="mt-5 border-t border-line pt-4">
+                  <h3 className="text-sm font-bold">Shovelware</h3>
+                  <p className="mb-2 text-xs text-muted">
+                    {shovelware
+                      ? "Marked as shovelware: left out of the leaderboards without shovelware, all lists of this game included."
+                      : "Mark it to leave every list of this game out of the leaderboards without shovelware. Only the owner sees this."}
+                  </p>
+                  <input type="hidden" name="gameId" value={game.id} />
+                  <input type="hidden" name="on" value={shovelware ? "0" : "1"} />
+                  <SubmitButton className="btn-ghost">{shovelware ? "Take the shovelware mark off" : "Mark as shovelware"}</SubmitButton>
+                </form>
+              )}
               <p className="mt-4 text-xs text-muted">
                 Online trophies: open a trophy to mark it, or review members&apos; flags on the{" "}
                 <Link href="/staff?tab=online" className="link">

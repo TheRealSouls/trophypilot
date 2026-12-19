@@ -16,6 +16,7 @@ import {
   SCOPES,
   usesPsnTotals,
   viewerRanks,
+  cleanApplies,
   type Metric,
   type Period,
   type Scope,
@@ -24,13 +25,14 @@ import {
 import { COUNTRIES, countryName, flag } from "@/lib/countries";
 import { isDemoMode } from "@/lib/psn/sync";
 import { formatNumber } from "@/lib/utils";
+import { shovelwareFamilies } from "@/lib/shovelware";
 import { TrophyIcon } from "@/components/TrophyIcon";
 import { Avatar, EmptyState, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Leaderboards", description: "Global, country and friends trophy leaderboards." };
 export const dynamic = "force-dynamic";
 
-type Search = { scope?: string; period?: string; metric?: string; country?: string; page?: string; find?: string };
+type Search = { scope?: string; period?: string; metric?: string; country?: string; page?: string; find?: string; clean?: string };
 
 /** Players per page. Pages beyond the first build on the cached top of the board. */
 const PER_PAGE = 50;
@@ -61,11 +63,14 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
   const country = requested && /^[A-Z]{2}$/.test(requested) ? requested : (user?.country ?? "GB");
 
   const psnTotals = usesPsnTotals({ metric, period, scope });
+  // Without shovelware (?clean=1): the games the owner marked come off all-time points and platinums.
+  const shovelware = cleanApplies({ metric, period, scope }) ? await shovelwareFamilies() : [];
+  const clean = sp.clean === "1" && shovelware.length > 0;
   // All-time boards by PSN totals go as deep as there are tracked players; the others stop at MAX_PAGES.
-  const deepBoard = psnTotals && period === "all";
+  const deepBoard = psnTotals && period === "all" && !clean;
   const page = Math.min(deepBoard ? 100_000 : MAX_PAGES, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
   const [{ rows, more }, trackedCount, myRanks] = await Promise.all([
-    getLeaderboardPage({ metric, period, scope, country, viewerId: user?.id }, page, PER_PAGE),
+    getLeaderboardPage({ metric, period, scope, country, viewerId: user?.id, clean }, page, PER_PAGE),
     cached(
       `boards:tracked:${scope === "country" ? country : ""}`,
       () => prisma.psnPlayer.count({ where: { hidden: false, trophiesPrivate: false, ...(scope === "country" ? { country } : {}) } }),
@@ -90,10 +95,10 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
     redirect(`/leaderboards?${p}#rank-${deep.key}`);
   }
   if (sp.find && findId) {
-    const all = await getLeaderboard({ metric, period, scope, country, viewerId: user?.id ?? null, limit: MAX_PAGES * PER_PAGE });
+    const all = await getLeaderboard({ metric, period, scope, country, viewerId: user?.id ?? null, limit: MAX_PAGES * PER_PAGE, clean });
     const i = all.findIndex((r) => r.userId === findId);
     if (i >= 0) {
-      const p = new URLSearchParams({ scope, period, metric, ...(scope === "country" ? { country } : {}), ...(i >= PER_PAGE ? { page: String(Math.floor(i / PER_PAGE) + 1) } : {}) });
+      const p = new URLSearchParams({ scope, period, metric, ...(scope === "country" ? { country } : {}), ...(clean ? { clean: "1" } : {}), ...(i >= PER_PAGE ? { page: String(Math.floor(i / PER_PAGE) + 1) } : {}) });
       redirect(`/leaderboards?${p}#rank-${all[i].key}`);
     }
     notRanked = true;
@@ -105,8 +110,9 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
   const showCompletion = metric === "completion";
 
   const href = (o: Partial<Record<keyof Search, string>>) => {
-    const p = new URLSearchParams({ scope, period, metric, ...(scope === "country" ? { country } : {}), ...o });
+    const p = new URLSearchParams({ scope, period, metric, ...(scope === "country" ? { country } : {}), ...(clean ? { clean: "1" } : {}), ...o });
     if (p.get("page") === "1" || (!o.page && p.has("page"))) p.delete("page");
+    if (p.get("clean") !== "1") p.delete("clean");
     if (!o.find) p.delete("find");
     return `/leaderboards?${p}`;
   };
@@ -247,6 +253,22 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
             ),
           )}
         </Group>
+        {shovelware.length > 0 && (
+          <Group label="Games">
+            <Pill href={href({ clean: "" })} active={!clean}>
+              All games
+            </Pill>
+            <Pill href={href({ clean: "1" })} active={clean}>
+              Without shovelware
+            </Pill>
+            {clean && (
+              <span className="text-xs text-muted sm:ml-2">
+                {formatNumber(shovelware.length)} game{shovelware.length === 1 ? "" : "s"} left out. Members who synced them count exactly; other players are
+                worked out from their latest 100 games.
+              </span>
+            )}
+          </Group>
+        )}
       </div>
 
       {(scope === "friends" || scope === "following") && !user ? (

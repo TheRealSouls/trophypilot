@@ -126,8 +126,12 @@ async function loadSiteTotals() {
       _sum: { platinum: true, gold: true, silver: true, bronze: true },
     }),
     prisma.user.findMany({ select: { id: true, psn: { select: { accountId: true } } } }),
-    // Games, not trophy lists: a game's PS4, PS5 and regional lists share a titleKey and count once.
-    prisma.$queryRaw<{ n: number }[]>`SELECT count(DISTINCT "titleKey")::int AS n FROM "Game"`.then((r) => r[0]?.n ?? 0),
+    // Games (a game's PS4, PS5 and regional lists share a titleKey and count once, as on the games page)
+    // and trophy lists, stacks included.
+    prisma.$queryRaw<{ games: number; lists: number }[]>`
+      SELECT count(DISTINCT COALESCE(NULLIF("titleKey", ''), "id"))::int AS games, count(*)::int AS lists FROM "Game"`.then(
+      (r) => r[0] ?? { games: 0, lists: 0 },
+    ),
   ]);
   // Members without a PSN summary (not linked, not synced yet, or demo mode) count from their synced trophies.
   const summarised = new Set(
@@ -146,7 +150,8 @@ async function loadSiteTotals() {
   const s = sums._sum;
   return {
     members: users.length,
-    games,
+    games: games.games,
+    lists: games.lists,
     hunters: players + others.length,
     trophies: (s.platinum ?? 0) + (s.gold ?? 0) + (s.silver ?? 0) + (s.bronze ?? 0) + otherTrophies,
     platinums: (s.platinum ?? 0) + otherPlats,
